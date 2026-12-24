@@ -1,5 +1,7 @@
-import { BUILDING, EXPOSED_FACTOR, HEATING, HOT_WATER, REGION } from './data'
-import type { Building, Heating, Region } from './data'
+import { BUILDING, EXPOSED_FACTOR, HEATING, HOT_WATER } from './data'
+import type { Building, Heating } from './data'
+import { PLACES } from './places'
+import type { Place } from './places'
 
 export interface House {
   /** €/μήνα. null = δεν έχει συμπληρωθεί */
@@ -44,13 +46,13 @@ export interface YearlyCost {
 
 export const isComplete = (h: House): boolean => !!h.rent && !!h.area
 
-export function yearlyCost(h: House, region: Region): YearlyCost {
+export function yearlyCost(h: House, place: Place): YearlyCost {
   const rent = (h.rent ?? 0) * 12
   const charges = h.charges === null ? null : h.charges * 12
 
   const need = BUILDING[h.building].need
   const price = HEATING[h.heating].cost
-  const scale = (h.area ?? 0) * REGION[region].factor * (h.exposed ? EXPOSED_FACTOR : 1)
+  const scale = (h.area ?? 0) * PLACES[place].factor * (h.exposed ? EXPOSED_FACTOR : 1)
   const heating = h.heatingInCharges
     ? estimate(0, 0)
     : h.heatingBill !== null ? estimate(h.heatingBill, h.heatingBill)
@@ -60,7 +62,7 @@ export function yearlyCost(h: House, region: Region): YearlyCost {
   const fixed = rent + (charges ?? 0)
   const add = (k: keyof Estimate) => fixed + heating[k] + hotWater[k]
 
-  const winterMonth = h.heatingInCharges ? null : (fixed + hotWater.high) / 12 + heating.high / REGION[region].months
+  const winterMonth = h.heatingInCharges ? null : (fixed + hotWater.high) / 12 + heating.high / PLACES[place].months
 
   return { rent, charges, heating, hotWater, winterMonth, total: { low: add('low'), mid: add('mid'), high: add('high') } }
 }

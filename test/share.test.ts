@@ -9,37 +9,40 @@ const house = (h: Partial<House>): House => ({ ...emptyHouse(), ...h })
 describe('σύνδεσμος σύγκρισης', () => {
   it('ανοίγει ακριβώς όπως στάλθηκε', () => {
     const list = [
-      { region: 'north', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', solar: true }) },
-      { region: 'central', house: house({ rent: 650, area: 70, exposed: true, heatingInCharges: true }) },
+      { place: 'larisa', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', solar: true }) },
+      { place: 'athens', house: house({ rent: 650, area: 70, exposed: true, heatingInCharges: true }) },
     ] as const
     expect(decode(`#${encode(list)}`, 6)).toEqual(list)
   })
   it('κρατάει τη διαφορά ανάμεσα σε μηδενικά και άγνωστα κοινόχρηστα', () => {
-    const of = (charges: number | null) => decode(encode([{ region: 'central', house: house({ rent: 1, area: 1, charges }) }]), 6)?.[0].house.charges
+    const of = (charges: number | null) => decode(encode([{ place: 'athens', house: house({ rent: 1, area: 1, charges }) }]), 6)?.[0].house.charges
     expect([of(0), of(null)]).toEqual([0, null])
   })
   it.each(['', '#top', '#v1=', '#v1=central_600', '#v1=mars_600_80_oil_classA___0_', '#v1=central_<b>_80_oil_classA___0_',
     '#v1=central_600_80_toString_classA___0_', '#v1=constructor_600_80_oil_classA___0_', '#v1=central_0_80_oil_classA___0_'])('αγνοεί χαλασμένο σύνδεσμο: %s', (hash) => {
     expect(decode(hash, 6)).toBeNull()
   })
+  it('ανοίγει και συνδέσμους από πριν μπουν οι πόλεις', () => {
+    expect(decode('#v1=cold_600_80_oil_classA___0_', 6)?.[0].place).toBe('kozani')
+  })
   it('δεν δέχεται περισσότερα σπίτια από όσα χωράνε', () => {
-    const one = { region: 'central', house: house({ rent: 1, area: 1 }) } as const
+    const one = { place: 'athens', house: house({ rent: 1, area: 1 }) } as const
     expect(decode(encode(Array(7).fill(one)), 6)).toBeNull()
   })
 })
 
 describe('περσινός λογαριασμός και χειμώνας', () => {
   it('ο περσινός λογαριασμός αντικαθιστά την εκτίμηση', () => {
-    const c = yearlyCost(house({ rent: 600, area: 80, heatingBill: 900 }), 'cold')
+    const c = yearlyCost(house({ rent: 600, area: 80, heatingBill: 900 }), 'florina')
     expect(c.heating).toEqual({ low: 900, mid: 900, high: 900 })
   })
   it('ο μήνας του χειμώνα βγαίνει ακριβότερος από τον μέσο όρο', () => {
-    const c = yearlyCost(house({ rent: 600, area: 80, charges: 40, heatingBill: 800 }), 'central')
+    const c = yearlyCost(house({ rent: 600, area: 80, charges: 40, heatingBill: 800 }), 'athens')
     expect(c.winterMonth).toBeCloseTo(600 + 40 + 440 / 12 + 200)
     expect(c.winterMonth!).toBeGreaterThan(c.total.high / 12)
   })
   it('δεν λέει τίποτα για χειμώνα όταν η θέρμανση είναι στα κοινόχρηστα', () => {
-    expect(yearlyCost(house({ rent: 600, area: 80, heatingInCharges: true }), 'central').winterMonth).toBeNull()
+    expect(yearlyCost(house({ rent: 600, area: 80, heatingInCharges: true }), 'athens').winterMonth).toBeNull()
   })
 })
 

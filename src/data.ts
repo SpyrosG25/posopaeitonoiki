@@ -37,15 +37,6 @@ export const BUILDING = {
 } as const satisfies Record<string, { label: string; need: Range }>
 export type Building = keyof typeof BUILDING
 
-/** factor: πόσο περισσότερη ή λιγότερη θέρμανση από την Αθήνα. months: πόσους μήνες ανάβει. Δική μας παραδοχή. */
-export const REGION = {
-  central: { label: 'Αττική, Πάτρα, κεντρική Ελλάδα', factor: 1, months: 4 },
-  south: { label: 'Κρήτη, Κυκλάδες, Δωδεκάνησα', factor: 0.7, months: 4 },
-  north: { label: 'Θεσσαλονίκη, Βόρεια Ελλάδα', factor: 1.5, months: 5 },
-  cold: { label: 'Φλώρινα, Κοζάνη, ορεινά', factor: 2, months: 6 },
-} as const satisfies Record<string, { label: string; factor: number; months: number }>
-export type Region = keyof typeof REGION
-
 /** Τελευταίος όροφος ή πάνω από πιλοτή. Δική μας παραδοχή. */
 export const EXPOSED_FACTOR = 1.15
 

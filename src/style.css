@@ -52,6 +52,10 @@ h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; lett
 .entry input[aria-invalid] { border-color: #c0263a; background: #fdf1f2; }
 ::placeholder { color: #8d7a92; }
 
+.where { display: grid; gap: 8px; }
+.where select { width: 100%; min-width: 0; height: 54px; padding: 0 40px 0 16px; border: 1.5px solid var(--line); border-radius: 14px; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%2335203b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 2 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center; color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
+.hint { margin-top: 8px; font-size: 14px; line-height: 1.35; color: var(--dim); }
+
 /* Επιλογές με ένα πάτημα */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips + .label { margin: 14px 0 8px; }

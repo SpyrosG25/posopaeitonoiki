@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHouse, yearlyCost } from '../src/calc'
 import type { House } from '../src/calc'
-import { BUILDING, HEATING, REGION } from '../src/data'
-import type { Building, Heating, Region } from '../src/data'
+import { BUILDING, HEATING } from '../src/data'
+import type { Building, Heating } from '../src/data'
+import { PLACES } from '../src/places'
+import type { Place } from '../src/places'
 import { parseNumber } from '../src/format'
 import { rank, targets } from '../src/rank'
 
 const house = (h: Partial<House>): House => ({ ...emptyHouse(), ...h })
-const judge = (...list: House[]) => rank(list.map((h, i) => ({ name: `Σπίτι ${i + 1}`, cost: yearlyCost(h, 'central') })))
+const judge = (...list: House[]) => rank(list.map((h, i) => ({ name: `Σπίτι ${i + 1}`, cost: yearlyCost(h, 'athens') })))
 
 describe('κόστος', () => {
   it('δεν βγαίνει ποτέ κάτω από το ενοίκιο, ούτε με ηλιακό', () => {
     for (const heating of Object.keys(HEATING) as Heating[])
       for (const building of Object.keys(BUILDING) as Building[])
-        for (const region of Object.keys(REGION) as Region[])
+        for (const region of Object.keys(PLACES) as Place[])
           for (const solar of [true, false])
             for (const heatingInCharges of [true, false]) {
               const c = yearlyCost(house({ rent: 555, area: 20, heating, building, solar, heatingInCharges }), region)
@@ -24,7 +26,7 @@ describe('κόστος', () => {
   })
 
   it('συμφωνεί με υπολογισμό στο χέρι', () => {
-    const c = yearlyCost(house({ rent: 750, area: 80, heating: 'oil', building: 'pre1980', charges: 40 }), 'central')
+    const c = yearlyCost(house({ rent: 750, area: 80, heating: 'oil', building: 'pre1980', charges: 40 }), 'athens')
     // 9.000 + 480 + 55×80×0,16 + 153
     expect(c.total.low).toBeCloseTo(9000 + 480 + 704 + 153)
     // 9.000 + 480 + 80×80×0,207 + 440
@@ -33,11 +35,11 @@ describe('κόστος', () => {
 
   it('ο ηλιακός μειώνει το κόστος', () => {
     const h = { rent: 600, area: 60 }
-    expect(yearlyCost(house({ ...h, solar: true }), 'central').total.mid).toBeLessThan(yearlyCost(house(h), 'central').total.mid)
+    expect(yearlyCost(house({ ...h, solar: true }), 'athens').total.mid).toBeLessThan(yearlyCost(house(h), 'athens').total.mid)
   })
 
   it('όταν η θέρμανση είναι στα κοινόχρηστα δεν μετράει δύο φορές', () => {
-    expect(yearlyCost(house({ rent: 600, area: 60, charges: 100, heatingInCharges: true }), 'cold').heating.high).toBe(0)
+    expect(yearlyCost(house({ rent: 600, area: 60, charges: 100, heatingInCharges: true }), 'florina').heating.high).toBe(0)
   })
 })
 
@@ -96,7 +98,7 @@ describe('κατάταξη', () => {
 
 describe('διαπραγμάτευση', () => {
   const base = { area: 70, heating: 'gas', building: 'classC', charges: 30 } as const
-  const list = (...h: House[]) => h.map((x, i) => ({ name: `${i}`, cost: yearlyCost(x, 'central') }))
+  const list = (...h: House[]) => h.map((x, i) => ({ name: `${i}`, cost: yearlyCost(x, 'athens') }))
   const find = (...h: House[]) => { const l = list(...h); return targets(l, rank(l).order) }
 
   it('με το ενοίκιο που προτείνει, το σπίτι γίνεται πράγματι φτηνότερο', () => {
@@ -104,7 +106,7 @@ describe('διαπραγμάτευση', () => {
     const b = house({ ...base, rent: 650, heating: 'heatPump', building: 'classB' })
     const [t] = find(a, b)
     expect(t.index).toBe(0)
-    const total = (h: House) => yearlyCost(h, 'central').total.mid
+    const total = (h: House) => yearlyCost(h, 'athens').total.mid
     expect(total({ ...a, rent: t.rent })).toBeLessThanOrEqual(total(b))
     expect(total({ ...a, rent: t.rent + 1 })).toBeGreaterThan(total(b))
   })

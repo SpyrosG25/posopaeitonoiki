@@ -2,12 +2,14 @@ import '@fontsource-variable/commissioner/wght.css'
 import './style.css'
 import { emptyHouse, isComplete, yearlyCost } from './calc'
 import type { Estimate, House, YearlyCost } from './calc'
-import { BUILDING, HEATING, PRICES_AS_OF, REGION } from './data'
-import type { Building, Heating, Region } from './data'
+import { BUILDING, HEATING, PRICES_AS_OF } from './data'
+import type { Building, Heating } from './data'
 import { escapeHtml, euro, parseNumber } from './format'
 import { readListing } from './listing'
 import { count } from './count'
 import { landlordMessage } from './message'
+import { AREA_NAMES, PLACES, placesIn, toPlace } from './places'
+import type { Area, Place } from './places'
 import { questions } from './questions'
 import { rank, targets } from './rank'
 import { decode, encode } from './share'
@@ -25,7 +27,7 @@ const FIELDS: Field[] = ['rent', 'area', 'heating', 'building', 'charges', 'heat
 
 interface Entry {
   house: House
-  region: Region
+  place: Place
   /** Ό,τι έγραψε ο χρήστης στα αριθμητικά πεδία, όπως το έγραψε */
   typed: Partial<Record<Field, string>>
   /** Τα πεδία που βρέθηκαν στην αγγελία: τα δείχνουμε μαζεμένα, δεν τα ξαναζητάμε */
@@ -40,8 +42,8 @@ interface Entry {
 type Side = number
 interface State { tab: Side; done: boolean; entries: Entry[] }
 
-const newEntry = (region: Region = 'central'): Entry => ({ house: emptyHouse(), region, typed: {}, found: [], url: null, open: false, editing: false, message: '' })
-const newState = (region?: Region): State => ({ tab: 0, done: false, entries: [newEntry(region), newEntry(region)] })
+const newEntry = (place: Place = 'athens'): Entry => ({ house: emptyHouse(), place, typed: {}, found: [], url: null, open: false, editing: false, message: '' })
+const newState = (place?: Place): State => ({ tab: 0, done: false, entries: [newEntry(place), newEntry(place)] })
 
 const STORAGE = 'posopaeitonoiki:3'
 /** Σύγκριση που άνοιξε από σύνδεσμο. Μένει στον σύνδεσμο, ώστε να μη σβήσει τα δικά σου σπίτια. */
@@ -51,17 +53,17 @@ let state = fromLink() ?? load() ?? newState()
 function fromLink(): State | null {
   const list = decode(location.hash, MAX)
   borrowed = list !== null
-  return list && { tab: 0, done: true, entries: list.map(({ region, house }) => ({ ...newEntry(region), house, open: true })) }
+  return list && { tab: 0, done: true, entries: list.map(({ place, house }) => ({ ...newEntry(place), house, open: true })) }
 }
 const complete = () => state.entries.filter((e) => isComplete(e.house))
 
 function load(): State | null {
   try {
-    const s = JSON.parse(localStorage.getItem(STORAGE) ?? 'null') as (State & { region?: Region }) | null
+    const s = JSON.parse(localStorage.getItem(STORAGE) ?? 'null') as State | null
     // Παλιότερα η περιοχή ήταν μία για όλα τα σπίτια.
-    s?.entries?.forEach((e) => { e.region ??= s.region ?? 'central'; e.house = { ...emptyHouse(), ...e.house } })
+    s?.entries?.forEach((e) => { e.place = toPlace(e.place ?? (e as { region?: string }).region) ?? 'athens'; e.house = { ...emptyHouse(), ...e.house } })
     const valid = s && s.entries?.length >= 1 && s.entries.length <= MAX && s.tab < s.entries.length &&
-      s.entries.every((e) => e.region in REGION && e.house.heating in HEATING && e.house.building in BUILDING && Array.isArray(e.found))
+      s.entries.every((e) => e.house.heating in HEATING && e.house.building in BUILDING && Array.isArray(e.found))
     return valid ? s : null
   } catch { return null }
 }
@@ -97,7 +99,7 @@ function summary(h: House, f: Field): string {
 const numberInput = (s: Side, f: Field, label: string, hint: string) =>
   `<div><label class="label" for="${f}${s}">${label} <i>${hint}</i></label><input id="${f}${s}" data-side="${s}" data-field="${f}" inputmode="decimal" autocomplete="off"><p class="check" id="check-${f}${s}" role="status"></p></div>`
 
-const chip = (s: Side, f: 'heating' | 'building' | 'region', value: string, label: string) =>
+const chip = (s: Side, f: 'heating' | 'building', value: string, label: string) =>
   `<label class="${value}"><input type="radio" name="${f}${s}" value="${value}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
 
 function fieldHtml(s: Side, f: Field): string {
@@ -124,9 +126,16 @@ function fieldHtml(s: Side, f: Field): string {
 const toggle = (s: Side, f: Field, label: string): string =>
   `<label><input type="checkbox" id="${f}${s}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
 
-const regionHtml = (s: Side) =>
-  `<fieldset><legend class="label">Πού είναι το σπίτι; <i>αλλάζει πολύ τη θέρμανση</i></legend><div class="chips">${
-    Object.entries(REGION).map(([k, v]) => chip(s, 'region', k, v.label)).join('')}</div></fieldset>`
+const placeOptions = (place: Place) =>
+  placesIn(PLACES[place].area).map((p) => `<option value="${p}"${p === place ? ' selected' : ''}>${PLACES[p].label}</option>`).join('')
+function placeHtml(s: Side): string {
+  const { place } = state.entries[s]
+  return `<fieldset><legend class="label">Πού είναι το σπίτι; <i>αλλάζει πολύ τη θέρμανση</i></legend><div class="where">
+    <select id="area-name${s}" data-side="${s}" data-field="region" aria-label="Περιφέρεια">${
+      AREA_NAMES.map((a) => `<option${a === PLACES[place].area ? ' selected' : ''}>${a}</option>`).join('')}</select>
+    <select id="place${s}" data-side="${s}" data-field="place" aria-label="Πόλη ή περιοχή">${placeOptions(place)}</select></div>
+    <p class="hint">Αν δεν το βρίσκεις, διάλεξε το κοντινότερο με παρόμοιο υψόμετρο.</p></fieldset>`
+}
 
 const button = (action: string, s: Side, label: string, cls = 'primary') =>
   `<button class="${cls}" data-action="${action}" data-side="${s}">${label}</button>`
@@ -179,7 +188,7 @@ function renderEntry(s: Side) {
       ${button('reset', s, 'Άλλη αγγελία', 'text')}</div></div>` : ''}
     ${message}
     ${e.found.length && !e.editing ? '<h3>Συμπλήρωσε όσα λείπουν</h3>' : ''}
-    ${regionHtml(s)}
+    ${placeHtml(s)}
     ${pair(s, main)}
     ${toggles.length ? `<fieldset><legend class="label">Ισχύει κάτι από αυτά;</legend><div class="chips ticks">${toggles.map((f) => fieldHtml(s, f)).join('')}</div></fieldset>` : ''}
     ${following > 0
@@ -192,7 +201,7 @@ function renderEntry(s: Side) {
     const input = find<HTMLInputElement>(`${f}${s}`)
     if (input) input.value = e.typed[f] ?? (e.house[f] === null ? '' : String(e.house[f]).replace('.', ','))
   }
-  for (const [f, value] of [['heating', e.house.heating], ['building', e.house.building], ['region', e.region]] as const) {
+  for (const [f, value] of [['heating', e.house.heating], ['building', e.house.building]] as const) {
     const radio = el.querySelector<HTMLInputElement>(`input[name="${f}${s}"][value="${value}"]`)
     if (radio) radio.checked = true
   }
@@ -221,7 +230,7 @@ function readEntry(s: Side) {
     return renderEntry(s)
   }
   const { found, url } = readListing(input)
-  const e = newEntry(state.entries[s].region)
+  const e = newEntry(state.entries[s].place)
   Object.assign(e.house, found)
   e.found = FIELDS.filter((f) => found[f] !== undefined)
   e.url = url
@@ -261,7 +270,7 @@ function render() {
   if (!state.done || !shown.length) return
 
   const house = (s: Side) => state.entries[s].house
-  const costs = new Map<Side, YearlyCost>(shown.map((s) => [s, yearlyCost(house(s), state.entries[s].region)]))
+  const costs = new Map<Side, YearlyCost>(shown.map((s) => [s, yearlyCost(house(s), state.entries[s].place)]))
   const cost = (s: Side) => costs.get(s)!
   const candidates = shown.map((s) => ({ name: LETTER[s], cost: cost(s) }))
   const r = rank(candidates)
@@ -344,7 +353,7 @@ const motion = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduc
 
 document.addEventListener('input', (ev) => {
   const el = ev.target as HTMLInputElement
-  const f = el.dataset.field as Field | 'region' | undefined
+  const f = el.dataset.field as Field | 'region' | 'place' | undefined
   if (!f) return
   const e = state.entries[Number(el.dataset.side) as Side]
   el.removeAttribute('aria-invalid')
@@ -354,10 +363,11 @@ document.addEventListener('input', (ev) => {
       e.house[f] = parseNumber(el.value)
       check(Number(el.dataset.side))
       break
-    case 'region':
-      e.region = el.value as Region
+    case 'region': case 'place':
+      e.place = f === 'place' ? el.value as Place : placesIn(el.value as Area)[0]
+      if (f === 'region') $(`place${el.dataset.side}`).innerHTML = placeOptions(e.place)
       // Συνήθως ψάχνεις στην ίδια περιοχή: την παίρνουν και τα σπίτια που δεν έχεις ανοίξει.
-      state.entries.filter(untouched).forEach((x) => { x.region = e.region })
+      state.entries.filter(untouched).forEach((x) => { x.place = e.place })
       break
     case 'heating': e.house.heating = el.value as Heating; break
     case 'building': e.house.building = el.value as Building; break
@@ -405,7 +415,7 @@ document.addEventListener('click', (ev) => {
       return build()
     case 'manual': e.open = true; e.message = ''; renderEntry(s); render(); return $(`rent${s}`).focus()
     case 'edit': e.editing = !e.editing; return renderEntry(s)
-    case 'reset': state.entries[s] = newEntry(e.region); renderEntry(s); return render()
+    case 'reset': state.entries[s] = newEntry(e.place); renderEntry(s); return render()
   }
 })
 
@@ -418,7 +428,7 @@ $('fill-charges').addEventListener('click', () => {
 })
 $('add').addEventListener('click', () => {
   if (state.entries.length >= MAX) return
-  state.entries.push(newEntry(state.entries.at(-1)?.region))
+  state.entries.push(newEntry(state.entries.at(-1)?.place))
   build()
   show(state.entries.length - 1)
   $(`listing${state.entries.length - 1}`).focus()
@@ -426,7 +436,7 @@ $('add').addEventListener('click', () => {
 $('compare').addEventListener('click', () => next(state.tab))
 $('restart').addEventListener('click', () => {
   // Από ξένη σύγκριση γυρνάς στα δικά σου σπίτια, δεν τα σβήνουμε.
-  state = borrowed ? load() ?? newState() : newState(state.entries[0].region)
+  state = borrowed ? load() ?? newState() : newState(state.entries[0].place)
   history.replaceState(null, '', location.pathname)
   borrowed = false
   $('borrowed').hidden = true
