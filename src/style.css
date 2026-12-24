@@ -95,12 +95,17 @@ h1 span { display: block; font-weight: 500; }
 .chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .chips label:hover span { background: #ecdfec; }
 .chips input:checked + span { background: var(--c); color: #fff; }
+.tick input:disabled { cursor: default; }
+.tick input:disabled + span { grid-template-columns: 1fr; padding-left: 0; background: none; color: var(--dim); font-weight: 400; }
+.tick input:disabled + span::before { display: none; }
 .chips input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* Η κλίμακα της ενεργειακής ετικέτας */
 .scale { flex-wrap: nowrap; gap: 4px; }
 .scale label { flex: 1; }
 .scale span { padding: 0; font-size: 17px; font-weight: 800; box-shadow: inset 0 -5px var(--e); }
 .scale input:checked + span, .scale label:hover input:checked + span { background: var(--e); color: var(--et, #fff); }
+.people span { box-shadow: none; }
+.people input:checked + span, .people label:hover input:checked + span { background: var(--c); color: #fff; }
 .classA { --e: #14804a; } .classB { --e: #4c8f2c; } .classC { --e: #c3d530; --et: var(--ink); } .classD { --e: #f6d32b; --et: var(--ink); }
 .classE { --e: #f4a63a; --et: var(--ink); } .classZ { --e: #d9571f; } .classH { --e: #c22f2a; }
 

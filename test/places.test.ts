@@ -3,7 +3,7 @@ import { emptyHouse, yearlyCost } from '../src/calc'
 import { AREA_NAMES, PLACES, placesIn, toPlace } from '../src/places'
 import type { Place } from '../src/places'
 
-const heating = (p: Place) => yearlyCost({ ...emptyHouse(), rent: 600, area: 80, heating: 'gas', building: 'classD' }, p).heating.mid
+const heating = (p: Place) => yearlyCost({ ...emptyHouse(), rent: 600, area: 80, heating: 'oil', building: 'classD' }, p).heating.mid
 
 describe('περιοχές', () => {
   it('έχει και τις 13 περιφέρειες, και κάθε μέρος ανήκει σε μία', () => {

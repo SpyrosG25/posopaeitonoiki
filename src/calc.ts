@@ -1,4 +1,4 @@
-import { BUILDING, EXPOSED_FACTOR, HEATING, HOT_WATER } from './data'
+import { BUILDING, DEFAULT_PEOPLE, EXPOSED_FACTOR, GAS_FIXED, HEATING, HOT_WATER, TANK_LOSS, WATER_PER_PERSON } from './data'
 import type { Building, Heating, Water } from './data'
 import { PLACES } from './places'
 import type { Place } from './places'
@@ -19,12 +19,14 @@ export interface House {
   /** Τελευταίος όροφος ή πάνω από πιλοτή */
   exposed: boolean
   water: Water
+  /** Πόσοι θα μένουν. null = δεν ξέρουμε */
+  people: number | null
   autonomy: 'autonomous' | 'central' | null
 }
 
 export const emptyHouse = (): House => ({
   rent: null, area: null, heating: 'unknown', building: 'unknown', charges: null, heatingBill: null,
-  heatingInCharges: false, exposed: false, water: 'unknown', autonomy: null,
+  heatingInCharges: false, exposed: false, water: 'unknown', people: null, autonomy: null,
 })
 
 /** Εκτίμηση: χαμηλή, μεσαία, υψηλή. */
@@ -46,20 +48,29 @@ export interface YearlyCost {
 
 export const isComplete = (h: House): boolean => !!h.rent && !!h.area
 
+/** Η κλάση μετράει ήδη τον όροφο. */
+export const classKnown = (h: House): boolean => h.building.startsWith('class')
+
 export function yearlyCost(h: House, place: Place): YearlyCost {
   const rent = (h.rent ?? 0) * 12
   const charges = h.charges === null ? null : h.charges * 12
 
   const need = BUILDING[h.building].need
   const price = HEATING[h.heating].cost
-  const scale = (h.area ?? 0) * PLACES[place].factor * (h.exposed ? EXPOSED_FACTOR : 1)
+  const scale = (h.area ?? 0) * PLACES[place].factor * (h.exposed && !classKnown(h) ? EXPOSED_FACTOR : 1)
   const heating = h.heatingInCharges
     ? estimate(0, 0)
     : h.heatingBill !== null ? estimate(h.heatingBill, h.heatingBill)
     : estimate(need[0] * price[0] * scale, need[1] * price[1] * scale)
 
-  const water = HOT_WATER[h.water].cost
-  const hotWater = estimate(water[0], water[1])
+  const water = HOT_WATER[h.water]
+  const needed = (i: 0 | 1) => (h.people ?? DEFAULT_PEOPLE) * WATER_PER_PERSON[i] + (water.tank ? TANK_LOSS[i] : 0)
+  const hotWater = estimate(needed(0) * water.cost[0], needed(1) * water.cost[1])
+
+  // Ένα πάγιο αερίου για το σπίτι, όπου κι αν το χρησιμοποιεί. Στην κεντρική θέρμανση το πληρώνει η πολυκατοικία.
+  const ownGas = h.heating === 'gas' && !h.heatingInCharges && h.heatingBill === null && h.autonomy !== 'central'
+  const payer = ownGas ? heating : h.water === 'gas' && h.heating !== 'gas' ? hotWater : null
+  if (payer) { payer.low += GAS_FIXED[0]; payer.high += GAS_FIXED[1]; payer.mid = (payer.low + payer.high) / 2 }
   const fixed = rent + (charges ?? 0)
   const add = (k: keyof Estimate) => fixed + heating[k] + hotWater[k]
 

@@ -1,6 +1,6 @@
 import '@fontsource-variable/commissioner/wght.css'
 import './style.css'
-import { emptyHouse, isComplete, yearlyCost } from './calc'
+import { classKnown, emptyHouse, isComplete, yearlyCost } from './calc'
 import type { Estimate, House, YearlyCost } from './calc'
 import { BUILDING, HEATING, HOT_WATER, PRICES_AS_OF } from './data'
 import type { Building, Heating, Water } from './data'
@@ -22,7 +22,7 @@ const LETTER = [...'ΑΒΓΔΕΖ']
 const MAX = LETTER.length
 
 /** Πεδία που μπορεί να βρει η αγγελία ή να συμπληρώσει ο χρήστης. */
-type Field = 'rent' | 'area' | 'heating' | 'building' | 'charges' | 'heatingBill' | 'heatingInCharges' | 'exposed' | 'water'
+type Field = 'rent' | 'area' | 'heating' | 'building' | 'charges' | 'heatingBill' | 'heatingInCharges' | 'exposed' | 'water' | 'people'
 const FIELDS: Field[] = ['rent', 'area', 'heating', 'building', 'charges', 'heatingBill', 'heatingInCharges', 'exposed', 'water']
 
 interface Entry {
@@ -45,6 +45,13 @@ type Side = number
 interface State { tab: Side; done: boolean; entries: Entry[] }
 
 const newEntry = (place: Place = 'athens'): Entry => ({ house: emptyHouse(), place, typed: {}, found: [], url: null, answered: [], pasting: false, editing: false, message: '' })
+/** Επόμενο σπίτι: ίδια περιοχή και ίδιοι άνθρωποι με το προηγούμενο. */
+function another(): Entry {
+  const last = state.entries.at(-1)
+  const e = newEntry(last?.place)
+  e.house.people = last?.house.people ?? null
+  return e
+}
 const newState = (place?: Place): State => ({ tab: 0, done: false, entries: [newEntry(place), newEntry(place)] })
 
 const STORAGE = 'posopaeitonoiki:3'
@@ -116,14 +123,17 @@ function summary(h: House, f: Field): string {
     case 'heatingBill': return `θέρμανση ${euro(h.heatingBill ?? 0)} τον χειμώνα`
     case 'heatingInCharges': return 'θέρμανση στα κοινόχρηστα'
     case 'exposed': return 'τελευταίος όροφος ή πιλοτή'
+    case 'people': return `${h.people} άτομα`
     case 'water': return `ζεστό νερό: ${HOT_WATER[h.water].label.toLowerCase()}`
   }
 }
 
+const EXPOSED_LABEL = 'Τελευταίος όροφος ή πάνω από πιλοτή'
+
 const numberInput = (s: Side, f: Field, label: string, hint: string) =>
   `<div><label class="label" for="${f}${s}">${label} <i>${hint}</i></label><input id="${f}${s}" data-side="${s}" data-field="${f}" inputmode="decimal" autocomplete="off"><p class="check" id="check-${f}${s}" role="status"></p></div>`
 
-const chip = (s: Side, f: 'heating' | 'building' | 'water', value: string, label: string) =>
+const chip = (s: Side, f: 'heating' | 'building' | 'water' | 'people', value: string, label: string) =>
   `<label class="${value}"><input type="radio" name="${f}${s}" value="${value}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
 
 function fieldHtml(s: Side, f: Field): string {
@@ -143,10 +153,13 @@ function fieldHtml(s: Side, f: Field): string {
         ([['pre1980', 'Πριν το 1980'], ['from1980', '1980–2010'], ['post2010', 'Μετά το 2010'], ['unknown', 'Δεν ξέρω']] as const)
           .map(([k, l]) => chip(s, 'building', k, l)).join('')}</div></fieldset>`
     case 'heatingInCharges': return toggle(s, f, 'Θέρμανση μέσα στα κοινόχρηστα')
-    case 'exposed': return toggle(s, f, 'Τελευταίος όροφος ή πάνω από πιλοτή')
+    case 'exposed': return toggle(s, f, EXPOSED_LABEL)
     case 'water':
       return `<fieldset><legend class="label">Ζεστό νερό</legend><div class="chips">${
         Object.entries(HOT_WATER).map(([k, v]) => chip(s, 'water', k, v.label)).join('')}</div></fieldset>`
+    case 'people':
+      return `<fieldset><legend class="label">Πόσοι θα μένετε; <i>για το ζεστό νερό</i></legend><div class="chips scale people">${
+        [1, 2, 3, 4, 5].map((n) => chip(s, 'people', String(n), n === 5 ? '5+' : String(n))).join('')}</div></fieldset>`
   }
 }
 const toggle = (s: Side, f: Field, label: string): string =>
@@ -286,6 +299,7 @@ function renderEntry(s: Side) {
     ${ask.includes('building') ? fieldHtml(s, 'building') : ''}
     ${pair(s, ask, 'heatingBill', 'exposed')}
     ${ask.includes('water') ? fieldHtml(s, 'water') : ''}
+    ${fieldHtml(s, 'people')}
     ${following > 0
       ? button('forward', s, `Επόμενο: σπίτι ${LETTER[following]}`, 'primary narrow') + button('next', s, 'Δες πόσο βγαίνει τώρα', 'text narrow')
       : button('next', s, 'Δες το αποτέλεσμα', 'primary narrow')}
@@ -303,11 +317,17 @@ function renderEntry(s: Side) {
     const radio = el.querySelector<HTMLInputElement>(`input[name="${f}${s}"][value="${value}"]`)
     if (radio) radio.checked = true
   }
+  checkPeople(s)
   for (const f of ['heatingInCharges', 'exposed'] as const) {
     const input = find<HTMLInputElement>(`${f}${s}`)
     if (input) input.checked = e.house[f]
   }
   check(s)
+}
+
+function checkPeople(s: Side) {
+  const input = document.querySelector<HTMLInputElement>(`input[name="people${s}"][value="${state.entries[s].house.people}"]`)
+  if (input) input.checked = true
 }
 
 /** Ποσά έξω από τα συνηθισμένα δεν τα κόβουμε, απλώς ρωτάμε. */
@@ -329,6 +349,7 @@ function readEntry(s: Side) {
   }
   const { found, url } = readListing(input)
   const e = newEntry(state.entries[s].place)
+  e.house.people = state.entries[s].house.people
   Object.assign(e.house, found)
   e.found = FIELDS.filter((f) => found[f] !== undefined)
   e.url = url
@@ -358,6 +379,12 @@ function render() {
     for (const id of ['tab', 'house', 'entry']) $(`${id}${s}`).classList.toggle('active', active)
   }
   renderAmounts()
+  for (const s of sides()) {
+    const box = find<HTMLInputElement>(`exposed${s}`)
+    if (!box) continue
+    box.disabled = classKnown(state.entries[s].house)
+    box.nextElementSibling!.textContent = box.disabled ? 'Ο όροφος μετράει ήδη στην κλάση' : EXPOSED_LABEL
+  }
 
   // Όσα δεν έχουν συμπληρωθεί δεν μπαίνουν στη σύγκριση. Φτάνει και ένα.
   const shown = sides().filter((s) => isComplete(state.entries[s].house))
@@ -475,6 +502,11 @@ document.addEventListener('input', (ev) => {
       break
     case 'heating': e.house.heating = el.value as Heating; answer(e, f); break
     case 'building': e.house.building = el.value as Building; answer(e, f); break
+    case 'people':
+      // Ίδιοι άνθρωποι, όποιο σπίτι κι αν διαλέξουν.
+      state.entries.forEach((x) => { x.house.people = +el.value })
+      sides().forEach(checkPeople)
+      break
     case 'water': e.house.water = el.value as Water; answer(e, f); break
     default: e.house[f] = el.checked
   }
@@ -526,7 +558,7 @@ document.addEventListener('click', (ev) => {
     case 'paste': e.pasting = true; renderEntry(s); return $(`listing${s}`).focus()
     case 'close-paste': e.pasting = false; e.message = ''; return renderEntry(s)
     case 'edit': e.editing = !e.editing; return renderEntry(s)
-    case 'reset': state.entries[s] = { ...newEntry(e.place), pasting: true }; renderEntry(s); render(); return $(`listing${s}`).focus()
+    case 'reset': state.entries[s] = { ...newEntry(e.place), pasting: true }; state.entries[s].house.people = e.house.people; renderEntry(s); render(); return $(`listing${s}`).focus()
   }
 })
 
@@ -540,7 +572,7 @@ $('fill-charges').addEventListener('click', () => {
 })
 function add() {
   if (state.entries.length >= MAX) return
-  state.entries.push(newEntry(state.entries.at(-1)?.place))
+  state.entries.push(another())
   build()
   show(state.entries.length - 1)
   $(`rent${state.entries.length - 1}`).focus({ preventScroll: true })
@@ -555,7 +587,7 @@ function edit(s: Side) {
 }
 $('more').addEventListener('click', () => {
   const vacant = sides().find((s) => untouched(state.entries[s]))
-  if (vacant === undefined) { state.entries.push(newEntry(state.entries.at(-1)?.place)); build() }
+  if (vacant === undefined) { state.entries.push(another()); build() }
   const s = vacant ?? state.entries.length - 1
   edit(s)
   $(`rent${s}`).focus({ preventScroll: true })

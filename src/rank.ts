@@ -25,7 +25,7 @@ export function targets(list: readonly Candidate[], order: readonly number[]): T
     const c = list[index].cost
     // Αν ξέρουμε κοινόχρηστα μόνο για το ένα, το νούμερο θα ήταν παραπλανητικό.
     if ((c.charges === null) !== (reference.charges === null)) return []
-    const rent = Math.floor((c.rent - (c.total.mid - reference.total.mid)) / 12)
+    const rent = Math.floor((c.rent - (c.total.mid - reference.total.mid)) / 12 + 1e-6)
     const drop = Math.round(c.rent / 12) - rent
     return rent > 0 && drop >= 5 ? [{ index, rent, drop }] : []
   })
@@ -42,7 +42,7 @@ export function rank(list: readonly Candidate[]): Ranking {
   const order = list.map((_, i) => i).sort((a, b) => cost(a).total.mid - cost(b).total.mid)
   const [best, second] = order
   const month = (i: number) => euro(cost(i).total.mid / 12)
-  const tail = (i: number) => (unknown(i) ? ' τον μήνα, συν τα κοινόχρηστα' : ' τον μήνα, με όλα μέσα')
+  const tail = (i: number) => (unknown(i) ? ' τον μήνα, συν τα κοινόχρηστα' : ' τον μήνα')
 
   if (list.length === 1) {
     const c = cost(best)

@@ -9,7 +9,7 @@ const house = (h: Partial<House>): House => ({ ...emptyHouse(), ...h })
 describe('σύνδεσμος σύγκρισης', () => {
   it('ανοίγει ακριβώς όπως στάλθηκε', () => {
     const list = [
-      { place: 'larisa', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', water: 'gas' }) },
+      { place: 'larisa', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', water: 'gas', people: 4 }) },
       { place: 'athens', house: house({ rent: 650, area: 70, exposed: true, heatingInCharges: true }) },
     ] as const
     expect(decode(`#${encode(list)}`, 6)).toEqual(list)
@@ -44,7 +44,7 @@ describe('περσινός λογαριασμός και χειμώνας', () =
   })
   it('ο μήνας του χειμώνα βγαίνει ακριβότερος από τον μέσο όρο', () => {
     const c = yearlyCost(house({ rent: 600, area: 80, charges: 40, heatingBill: 800 }), 'athens')
-    expect(c.winterMonth).toBeCloseTo(600 + 40 + 440 / 12 + 200)
+    expect(c.winterMonth).toBeCloseTo(600 + 40 + (1190 * 0.375) / 12 + 200)
     expect(c.winterMonth!).toBeGreaterThan(c.total.high / 12)
   })
   it('δεν λέει τίποτα για χειμώνα όταν η θέρμανση είναι στα κοινόχρηστα', () => {

@@ -27,10 +27,10 @@ describe('κόστος', () => {
 
   it('συμφωνεί με υπολογισμό στο χέρι', () => {
     const c = yearlyCost(house({ rent: 750, area: 80, heating: 'oil', building: 'pre1980', charges: 40 }), 'athens')
-    // 9.000 + 480 + 55×80×0,16 + 153
-    expect(c.total.low).toBeCloseTo(9000 + 480 + 704 + 153)
-    // 9.000 + 480 + 80×80×0,207 + 440
-    expect(c.total.high).toBeCloseTo(9000 + 480 + 1324.8 + 440)
+    // ζεστό νερό: 2 άτομα × 300 kWh + 180 του μπόιλερ = 780 kWh × 0,193
+    expect(c.total.low).toBeCloseTo(9000 + 480 + 55 * 80 * 0.135 + 780 * 0.193)
+    // 2 × 420 + 350 = 1.190 kWh × 0,375
+    expect(c.total.high).toBeCloseTo(9000 + 480 + 80 * 80 * 0.187 + 1190 * 0.375)
   })
 
   it('ο ηλιακός μειώνει το κόστος', () => {
@@ -49,7 +49,7 @@ describe('κατάταξη', () => {
   it('ένα σπίτι μόνο του: δείχνει πόσο βγαίνει', () => {
     const r = judge(house({ ...base, rent: 600, charges: 30 }))
     expect(r.winner).toBe(0)
-    expect(r.title[2]).toContain('με όλα μέσα')
+    expect(r.title[2]).toContain('τον μήνα')
   })
 
   it('ένα σπίτι χωρίς κοινόχρηστα: το λέει', () => {
@@ -93,6 +93,37 @@ describe('κατάταξη', () => {
     const r = judge(...rents.map((rent) => house({ ...base, rent, charges: 20 })))
     expect(r.order).toEqual([1, 3, 0, 2])
     expect(r.winner).toBe(1)
+  })
+})
+
+describe('αέριο, νερό και όροφος', () => {
+  const h = { rent: 600, area: 80, building: 'from1980' } as const
+  const cost = (x: Partial<House>) => yearlyCost(house({ ...h, ...x }), 'athens')
+
+  it('το πάγιο του αερίου μπαίνει μία φορά, κι όταν ζεσταίνει και το νερό', () => {
+    const both = cost({ heating: 'gas', water: 'gas' })
+    expect(both.heating.low).toBeCloseTo(45 * 80 * 0.09 + 60)
+    expect(both.hotWater.low).toBeCloseTo(600 * 0.099)
+    expect(cost({ heating: 'oil', water: 'gas' }).hotWater.low).toBeCloseTo(600 * 0.099 + 60)
+  })
+  it('στην κεντρική θέρμανση ή με περσινό λογαριασμό δεν προσθέτει πάγιο', () => {
+    expect(cost({ heating: 'gas', autonomy: 'central' }).heating.low).toBeCloseTo(45 * 80 * 0.09)
+    expect(cost({ heating: 'gas', heatingBill: 500 }).heating.mid).toBe(500)
+    expect(cost({ heating: 'gas', heatingInCharges: true }).heating.high).toBe(0)
+  })
+  it('περισσότεροι άνθρωποι, ακριβότερο ζεστό νερό', () => {
+    const water = [1, 2, 3, 4, 5].map((people) => cost({ people }).hotWater.mid)
+    expect(water).toEqual([...water].sort((a, b) => a - b))
+    expect(cost({ people: null }).hotWater).toEqual(cost({ people: 2 }).hotWater)
+  })
+  it('ο όροφος μετράει μόνο όταν δεν ξέρουμε την κλάση', () => {
+    expect(cost({ exposed: true }).heating.mid).toBeCloseTo(cost({}).heating.mid * 1.2)
+    expect(cost({ exposed: true, building: 'classE' }).heating).toEqual(cost({ building: 'classE' }).heating)
+  })
+  it('το συνηθισμένο σπίτι πέφτει κοντά στις πραγματικές μετρήσεις, 50–70 kWh ανά τ.μ.', () => {
+    const [low, high] = BUILDING.classE.need
+    expect((low + high) / 2).toBeGreaterThanOrEqual(50)
+    expect((low + high) / 2).toBeLessThanOrEqual(70)
   })
 })
 

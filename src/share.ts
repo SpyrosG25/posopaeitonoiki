@@ -21,7 +21,7 @@ export function encode(list: readonly Shared[]): string {
   return PREFIX + list.map(({ place, house: h }) => [
     place, h.rent, h.area, h.heating, h.building, h.charges ?? '', h.heatingBill ?? '',
     FLAGS.reduce((bits, f, i) => bits | (h[f] ? 1 << i : 0), 0),
-    h.autonomy?.[0] ?? '', h.water,
+    h.autonomy?.[0] ?? '', h.water, h.people ?? '',
   ].join('_')).join('~')
 }
 
@@ -34,7 +34,7 @@ export function decode(hash: string, max: number): Shared[] | null {
 }
 
 function one(text: string): Shared | null {
-  const [where, rent, area, heating, building, charges, bill, flags, autonomy, water, ...rest] = text.split('_')
+  const [where, rent, area, heating, building, charges, bill, flags, autonomy, water, people, ...rest] = text.split('_')
   const number = (s: string | undefined) => (s && /^\d{1,7}(\.\d{1,4})?$/.test(s) ? +s : null)
   const place = toPlace(where)
   if (rest.length || !place || !Object.hasOwn(HEATING, heating ?? '') || !Object.hasOwn(BUILDING, building ?? '')) return null
@@ -43,7 +43,7 @@ function one(text: string): Shared | null {
   const house: House = {
     ...emptyHouse(), rent: number(rent), area: number(area), charges: number(charges), heatingBill: number(bill),
     heating: heating as Heating, building: building as Building,
-    water: (water ?? (bits & OLD_SOLAR ? 'solar' : 'unknown')) as Water,
+    people: number(people), water: (water ?? (bits & OLD_SOLAR ? 'solar' : 'unknown')) as Water,
     autonomy: autonomy === 'a' || autonomy === 'c' ? AUTONOMY[autonomy] : null,
   }
   FLAGS.forEach((f, i) => { house[f] = (bits & (1 << i)) !== 0 })
