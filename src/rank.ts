@@ -1,0 +1,77 @@
+import type { YearlyCost } from './calc'
+import { euro } from './format'
+
+export interface Candidate { name: string; cost: YearlyCost }
+
+export interface Ranking {
+  /** Θέσεις στον αρχικό πίνακα, από το φτηνότερο. Όσα δεν έχουν κοινόχρηστα μπαίνουν χωρίς αυτά. */
+  order: number[]
+  /** null = δεν βγαίνει καθαρά φτηνότερο */
+  winner: number | null
+  /** Το μεσαίο κομμάτι είναι αυτό που τονίζεται */
+  title: [before: string, highlight: string, after: string]
+  detail: string
+  /** Σπίτι που αν μάθουμε τα κοινόχρηστά του θα αλλάξει η απάντηση */
+  missingCharges: number | null
+}
+
+/** Κάτω από αυτή τη διαφορά τον χρόνο, τα θεωρούμε ίδια. */
+const TOO_CLOSE = 60
+const LEVELS = ['low', 'mid', 'high'] as const
+const SAME = 'Η διαφορά χάνεται μέσα στην αβεβαιότητα της θέρμανσης. Διάλεξε με άλλα κριτήρια ή ζήτα έναν περσινό λογαριασμό.'
+
+export function rank(list: readonly Candidate[]): Ranking {
+  const cost = (i: number) => list[i].cost
+  const unknown = (i: number) => cost(i).charges === null
+  const order = list.map((_, i) => i).sort((a, b) => cost(a).total.mid - cost(b).total.mid)
+  const [best, second] = order
+  const month = (i: number) => euro(cost(i).total.mid / 12)
+  const tail = (i: number) => (unknown(i) ? ' τον μήνα, συν τα κοινόχρηστα' : ' τον μήνα, με όλα μέσα')
+
+  if (list.length === 1) {
+    const c = cost(best)
+    return {
+      order, winner: best, missingCharges: unknown(best) ? best : null,
+      title: ['', month(best), tail(best)],
+      detail: `Το ενοίκιο είναι ${euro(c.rent / 12)}. Με τα υπόλοιπα, από ${euro(c.total.low / 12)} έως ${euro(c.total.high / 12)}, ανάλογα με τη χρήση.`,
+    }
+  }
+
+  /** Το a είναι φτηνότερο από το b ό,τι κι αν ισχύει για όσα δεν ξέρουμε. */
+  const beats = (a: number, b: number): boolean => {
+    if (unknown(a) && !unknown(b)) return false
+    return cost(b).total.mid - cost(a).total.mid >= TOO_CLOSE && LEVELS.every((k) => cost(a).total[k] < cost(b).total[k])
+  }
+
+  // Το πρώτο δεν έχει κοινόχρηστα ενώ κάποιο άλλο έχει: λέμε μέχρι πόσο συμφέρει, δεν βγάζουμε νικητή.
+  const cheapestKnown = order.find((i) => !unknown(i))
+  if (unknown(best) && cheapestKnown !== undefined) {
+    const limit = (cost(cheapestKnown).total.mid - cost(best).total.mid) / 12
+    const { name } = list[best]
+    return {
+      order, winner: null, missingCharges: best,
+      title: limit < 5
+        ? [`${name}: συμφέρει μόνο με `, 'σχεδόν μηδενικά', ' κοινόχρηστα']
+        : [`${name}: συμφέρει με κοινόχρηστα κάτω από `, euro(limit), ''],
+      detail: `Δεν ξέρουμε πόσα είναι, γι’ αυτό δεν βγάζουμε φτηνότερο. Αν είναι περισσότερα, φτηνότερο βγαίνει: ${list[cheapestKnown].name}.`,
+    }
+  }
+
+  const note = list.every((_, i) => unknown(i)) ? ' Δεν ξέρουμε κοινόχρηστα για κανένα, οπότε τα θεωρήσαμε ίσα.' : ''
+  const close = order.slice(1).filter((i) => !beats(best, i))
+  if (close.length) {
+    const names = [best, ...close].map((i) => list[i].name)
+    const joined = names.length > 3 ? `${names.length} σπίτια` : `${names.slice(0, -1).join(', ')} και ${names.at(-1)}`
+    return { order, winner: null, missingCharges: null, title: [`${joined}: βγαίνουν `, 'περίπου ίδια', ''], detail: SAME + note }
+  }
+
+  const gap = euro(cost(second).total.mid - cost(best).total.mid)
+  const atLeast = unknown(second) && !unknown(best) ? 'Τουλάχιστον ' : ''
+  const lowestRent = Math.min(...list.map((c) => c.cost.rent))
+  return {
+    order, winner: best, missingCharges: null,
+    title: [`${list[best].name}: `, month(best), tail(best)],
+    detail: `${atLeast}${gap} τον χρόνο λιγότερα από το αμέσως επόμενο (${list[second].name})${
+      cost(best).rent > lowestRent ? ', παρότι δεν έχει το μικρότερο ενοίκιο' : ''}.${note}`,
+  }
+}

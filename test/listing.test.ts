@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readListing, readText } from '../src/listing'
+import { readListing, readPlace, readText } from '../src/listing'
 
 // Φτιαχτά κείμενα με τη δομή που έχουν οι πραγματικές αγγελίες.
 /** Λίστα που εμφανίζεται ίδια σε κάθε αγγελία, είτε υπάρχουν αυτά είτε όχι. */
@@ -39,13 +39,21 @@ describe('κείμενο αγγελίας', () => {
 describe('σύνδεσμος', () => {
   it('Χρυσή Ευκαιρία: ενοίκιο και τετραγωνικά από τη διεύθυνση', () => {
     expect(readListing('https://www.xe.gr/property/d/enoikiaseis-katoikion/abc/perioxh-620-67?x=1')).toEqual({
-      found: { rent: 620, area: 67 }, url: 'https://www.xe.gr/property/d/enoikiaseis-katoikion/abc/perioxh-620-67?x=1',
+      found: { rent: 620, area: 67 }, url: 'https://www.xe.gr/property/d/enoikiaseis-katoikion/abc/perioxh-620-67?x=1', place: null,
     })
   })
   it('Spitogatos: κρατάει τον σύνδεσμο, δεν βγάζει στοιχεία', () => {
-    expect(readListing('spitogatos.gr/aggelia/2100000000')).toEqual({ found: {}, url: 'https://spitogatos.gr/aggelia/2100000000' })
+    expect(readListing('spitogatos.gr/aggelia/2100000000')).toEqual({ found: {}, url: 'https://spitogatos.gr/aggelia/2100000000', place: null })
   })
   it('δεν ξεγελιέται από άλλο σάιτ', () => {
     expect(readListing('https://fakexe.gr/a-620-67').found).toEqual({})
+  })
+})
+
+describe('περιοχή', () => {
+  it('παίρνει την περιοχή και όχι τη θέρμανση', () => {
+    expect(readPlace('Διαμέρισμα, 84τ.μ.\nΔικαστήρια, Κυψέλη (Αθήνα - Κέντρο)\nΚεντρική (Πετρέλαιο)')).toBe('Κυψέλη')
+    expect(readPlace('Διαμέρισμα 66 τ.μ.\n\nΠετρούπολη (Πανόραμα)')).toBe('Πετρούπολη')
+    expect(readPlace('Αυτόνομη (Φυσικό αέριο)\n3ος (Σύνολο ορόφων: 3)')).toBeNull()
   })
 })

@@ -125,10 +125,20 @@ function findHeating(text: string): Heating | undefined {
 }
 
 /** Ό,τι κι αν βάλει κάποιος στο πεδίο: σύνδεσμο, κείμενο ή και τα δύο μαζί. */
-export function readListing(input: string): { found: Found; url: string | null } {
+export function readListing(input: string): { found: Found; url: string | null; place: string | null } {
   let url = /(?:https?:\/\/|www\.)\S+|\b(?:spitogatos|xe)\.gr\/\S+/.exec(input)?.[0] ?? null
   const text = (url ? input.replace(url, ' ') : input).trim()
   if (url && !/^https?:/.test(url)) url = `https://${url}`
   const found = { ...(url ? readLink(url) : {}), ...(text.length > 8 ? readText(text) : {}) }
-  return { found, url: url?.startsWith('https://') ? url : null }
+  return { found, url: url?.startsWith('https://') ? url : null, place: readPlace(text) }
+}
+
+/** Η περιοχή, για να έχει το σπίτι ένα όνομα που θυμάσαι. */
+export function readPlace(raw: string): string | null {
+  // «Υποπεριοχή, Περιοχή (Ευρύτερη περιοχή)» ή «Περιοχή (Υποπεριοχή)»
+  for (const line of raw.split('\n').map((l) => l.trim())) {
+    const m = /^(?:[^,()]{2,40}, )?([Α-ΩΆΈΉΊΌΎΏ][^,()\d:.]{2,28}) \([^()\d]{3,40}\)$/.exec(line)
+    if (m && !/^(κεντρική|αυτόνομη|ατομική)/i.test(m[1])) return m[1].trim()
+  }
+  return null
 }

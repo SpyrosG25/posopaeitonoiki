@@ -4,10 +4,10 @@ import type { House } from '../src/calc'
 import { BUILDING, HEATING, REGION } from '../src/data'
 import type { Building, Heating, Region } from '../src/data'
 import { parseNumber } from '../src/format'
-import { compare } from '../src/verdict'
+import { rank } from '../src/rank'
 
 const house = (h: Partial<House>): House => ({ ...emptyHouse(), ...h })
-const judge = (a: House, b: House) => compare([a, b], [yearlyCost(a, 'central'), yearlyCost(b, 'central')])
+const judge = (...list: House[]) => rank(list.map((h, i) => ({ name: `Σπίτι ${i + 1}`, cost: yearlyCost(h, 'central') })))
 
 describe('κόστος', () => {
   it('δεν βγαίνει ποτέ κάτω από το ενοίκιο, ούτε με ηλιακό', () => {
@@ -41,42 +41,56 @@ describe('κόστος', () => {
   })
 })
 
-describe('σύγκριση', () => {
+describe('κατάταξη', () => {
   const base = { area: 50, heating: 'heatPump', building: 'classC' } as const
 
-  it('δεν βγάζει νικητή αν τα κοινόχρηστα λείπουν από το ένα', () => {
-    const v = judge(house({ ...base, area: 45, rent: 550, charges: 25 }), house({ ...base, rent: 555, solar: true }))
-    expect(v.winner).toBeNull()
-    expect(v.missingCharges).toBe(1)
-    expect(v.title).toMatch(/^Το Β συμφέρει αν έχει κοινόχρηστα κάτω από 35/)
+  it('ένα σπίτι μόνο του: δείχνει πόσο βγαίνει', () => {
+    const r = judge(house({ ...base, rent: 600, charges: 30 }))
+    expect(r.winner).toBe(0)
+    expect(r.title[2]).toContain('με όλα μέσα')
   })
 
-  it('βγάζει νικητή αν το άλλο χάνει ακόμα και με μηδενικά κοινόχρηστα', () => {
-    expect(judge(house({ ...base, rent: 550, charges: 25 }), house({ ...base, rent: 700 })).winner).toBe(0)
+  it('ένα σπίτι χωρίς κοινόχρηστα: το λέει', () => {
+    const r = judge(house({ ...base, rent: 600 }))
+    expect(r.title[2]).toContain('συν τα κοινόχρηστα')
+    expect(r.missingCharges).toBe(0)
+  })
+
+  it('δεν βγάζει φτηνότερο αν του λείπουν τα κοινόχρηστα', () => {
+    const r = judge(house({ ...base, area: 45, rent: 550, charges: 25 }), house({ ...base, rent: 555, solar: true }))
+    expect(r).toMatchObject({ winner: null, missingCharges: 1 })
+    expect(r.title[1]).toMatch(/^35/)
+  })
+
+  it('βγάζει φτηνότερο αν το άλλο χάνει ακόμα και με μηδενικά κοινόχρηστα', () => {
+    const r = judge(house({ ...base, rent: 550, charges: 25 }), house({ ...base, rent: 700 }))
+    expect(r.winner).toBe(0)
+    expect(r.detail).toContain('Τουλάχιστον')
   })
 
   it('ξεχωρίζει τα μηδενικά κοινόχρηστα από τα άγνωστα', () => {
-    const v = judge(house({ ...base, rent: 550, charges: 0 }), house({ ...base, rent: 550, charges: 30 }))
-    expect(v).toMatchObject({ winner: 0, missingCharges: null })
-    expect(v.title).toContain('360')
+    const r = judge(house({ ...base, rent: 550, charges: 0 }), house({ ...base, rent: 550, charges: 30 }))
+    expect(r.winner).toBe(0)
+    expect(r.detail).toContain('360')
   })
 
-  it('το λέει όταν λείπουν και από τα δύο', () => {
-    const v = judge(house({ ...base, rent: 550 }), house({ ...base, rent: 600 }))
-    expect(v.winner).toBe(0)
-    expect(v.detail).toContain('για κανένα')
+  it('το λέει όταν λείπουν από όλα', () => {
+    const r = judge(house({ ...base, rent: 550 }), house({ ...base, rent: 600 }), house({ ...base, rent: 700 }))
+    expect(r.winner).toBe(0)
+    expect(r.detail).toContain('για κανένα')
   })
 
-  it('δύο ίδια σπίτια βγαίνουν ίδια', () => {
+  it('ίδια σπίτια βγαίνουν ίδια', () => {
     const h = house({ ...base, rent: 600, charges: 20 })
     expect(judge(h, h).winner).toBeNull()
+    expect(judge(h, h, h, h).title[0]).toContain('4 σπίτια')
   })
 
-  it('αν αλλάξεις σειρά στα σπίτια, κερδίζει το ίδιο', () => {
-    const a = house({ ...base, rent: 600, charges: 20 })
-    const b = house({ ...base, rent: 700, charges: 20 })
-    expect(judge(a, b).winner).toBe(0)
-    expect(judge(b, a).winner).toBe(1)
+  it('κατατάσσει πολλά από το φτηνότερο, όποια κι αν είναι η σειρά', () => {
+    const rents = [700, 500, 900, 600]
+    const r = judge(...rents.map((rent) => house({ ...base, rent, charges: 20 })))
+    expect(r.order).toEqual([1, 3, 0, 2])
+    expect(r.winner).toBe(1)
   })
 })
 
