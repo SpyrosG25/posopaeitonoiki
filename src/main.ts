@@ -76,10 +76,26 @@ function load(): State | null {
 }
 function save() {
   if (borrowed) {
-    if (complete().length) history.replaceState(null, '', `#${encode(complete())}`)
+    if (complete().length) history.replaceState(history.state, '', `#${encode(complete())}`)
     return
   }
   try { localStorage.setItem(STORAGE, JSON.stringify(state)) } catch { /* ιδιωτική περιήγηση */ }
+}
+
+/**
+ * Δύο σελίδες: η φόρμα και το αποτέλεσμα. Η σελίδα γράφεται στο ιστορικό του browser,
+ * ώστε το «πίσω» να γυρίζει από το αποτέλεσμα στη φόρμα.
+ */
+type View = 'form' | 'result'
+let view: View = borrowed || history.state?.view === 'result' ? 'result' : 'form'
+if (!complete().length) view = 'form'
+history.replaceState({ view }, '')
+
+function open(to: View) {
+  if (view !== to) history.pushState({ view: to }, '')
+  view = to
+  render()
+  scrollTo(0, 0)
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -345,8 +361,10 @@ function render() {
 
   // Όσα δεν έχουν συμπληρωθεί δεν μπαίνουν στη σύγκριση. Φτάνει και ένα.
   const shown = sides().filter((s) => isComplete(state.entries[s].house))
-  $('result').hidden = !state.done || !shown.length
-  if (!state.done || !shown.length) return
+  if (!shown.length) view = 'form'
+  $('result').hidden = view !== 'result'
+  $('form').hidden = view !== 'form'
+  if (view !== 'result') return
 
   const house = (s: Side) => state.entries[s].house
   const costs = new Map<Side, YearlyCost>(shown.map((s) => [s, yearlyCost(house(s), state.entries[s].place)]))
@@ -371,7 +389,13 @@ function render() {
   $('night').innerHTML = shown.map((s) => `<img src="${picture(s, winner === s ? 'lit' : 'dark')}" alt="" width="780" height="960">`).join('')
   $('totals').innerHTML = shown.map((s) => `<div class="${winner === s ? 'win' : ''}"><span>Σπίτι ${LETTER[s]}</span><b>${euro(cost(s).total.mid / 12)}</b><span>${
     cost(s).charges === null ? '+ κοινόχρηστα' : 'τον μήνα'}</span>${
-    cost(s).winterMonth === null ? '' : `<span class="winter">χειμώνα έως ${euro(cost(s).winterMonth!)}</span>`}</div>`).join('')
+    cost(s).winterMonth === null ? '' : `<span class="winter">χειμώνα έως ${euro(cost(s).winterMonth!)}</span>`}${
+    button('change', s, 'Αλλαγή', 'text')}</div>`).join('')
+  const vacant = sides().find((s) => untouched(state.entries[s])) ?? state.entries.length
+  $('more').hidden = vacant >= MAX
+  $('more').textContent = shown.length === 1 ? 'Σύγκρινέ το με άλλο σπίτι' : 'Πρόσθεσε κι άλλο σπίτι'
+  $('share').textContent = $('share').dataset.label = shown.length === 1 ? 'Στείλε το αποτέλεσμα' : 'Στείλε τη σύγκριση'
+  $('restart').textContent = shown.length === 1 ? 'Νέος υπολογισμός' : 'Νέα σύγκριση'
 
   $('deal').hidden = !deals.length
   $('deals').innerHTML = deals.map((t) =>
@@ -414,8 +438,7 @@ function next(first: Side) {
   }
   state.done = true
   count('result')
-  render()
-  $('result').scrollIntoView({ block: 'start', behavior: motion() })
+  open('result')
   $('result').focus({ preventScroll: true })
 }
 
@@ -485,10 +508,12 @@ document.addEventListener('click', (ev) => {
       return $<HTMLDialogElement>('letter').showModal()
     case 'close-letter': return $<HTMLDialogElement>('letter').close()
     case 'mine':
-      history.replaceState(null, '', location.pathname)
+      history.replaceState(history.state, '', location.pathname)
       borrowed = false
       state = load() ?? newState()
       $('borrowed').hidden = true
+      view = complete().length ? 'result' : 'form'
+      history.replaceState({ view }, '')
       build()
       return scrollTo(0, 0)
     case 'remove':
@@ -496,6 +521,8 @@ document.addEventListener('click', (ev) => {
       state.tab = Math.min(state.tab, state.entries.length - 1)
       return build()
     case 'add': return add()
+    case 'change': return edit(s)
+    case 'home': return open('form')
     case 'paste': e.pasting = true; renderEntry(s); return $(`listing${s}`).focus()
     case 'close-paste': e.pasting = false; e.message = ''; return renderEntry(s)
     case 'edit': e.editing = !e.editing; return renderEntry(s)
@@ -505,6 +532,7 @@ document.addEventListener('click', (ev) => {
 
 $('fill-charges').addEventListener('click', () => {
   const s = Number($('fill-charges').dataset.side)
+  open('form')
   if (!find(`charges${s}`)) state.entries[s].editing = true
   show(s)
   $(`charges${s}`).scrollIntoView({ block: 'center', behavior: motion() })
@@ -518,15 +546,29 @@ function add() {
   $(`rent${state.entries.length - 1}`).focus({ preventScroll: true })
 }
 $('add').addEventListener('click', add)
+
+/** Από το αποτέλεσμα πίσω στη φόρμα ενός σπιτιού. */
+function edit(s: Side) {
+  open('form')
+  show(s)
+  $(`house${s}`).scrollIntoView({ block: 'start', inline: 'center' })
+}
+$('more').addEventListener('click', () => {
+  const vacant = sides().find((s) => untouched(state.entries[s]))
+  if (vacant === undefined) { state.entries.push(newEntry(state.entries.at(-1)?.place)); build() }
+  const s = vacant ?? state.entries.length - 1
+  edit(s)
+  $(`rent${s}`).focus({ preventScroll: true })
+})
 $('compare').addEventListener('click', () => next(state.tab))
 $('restart').addEventListener('click', () => {
   // Από ξένη σύγκριση γυρνάς στα δικά σου σπίτια, δεν τα σβήνουμε.
   state = borrowed ? load() ?? newState() : newState(state.entries[0].place)
-  history.replaceState(null, '', location.pathname)
   borrowed = false
   $('borrowed').hidden = true
+  open('form')
+  history.replaceState(history.state, '', location.pathname)
   build()
-  scrollTo(0, 0)
 })
 async function copy(button: HTMLElement, text: string, done = 'Αντιγράφηκε') {
   const label = button.dataset.label ??= button.textContent ?? ''
@@ -546,12 +588,16 @@ $('share').addEventListener('click', async () => {
   }
   await copy($('share'), url, 'Ο σύνδεσμος αντιγράφηκε')
 })
-addEventListener('hashchange', () => location.reload())
+addEventListener('popstate', () => {
+  if (!history.state?.view) return
+  view = history.state.view
+  render()
+  scrollTo(0, 0)
+})
+// Άλλος σύνδεσμος στην ίδια καρτέλα. Όταν η αλλαγή είναι δική μας, υπάρχει το view.
+addEventListener('hashchange', () => { if (!history.state?.view) location.reload() })
 
 $('as-of').textContent = PRICES_AS_OF
 $('borrowed').hidden = !borrowed
 build()
-if (borrowed) {
-  count('opened-shared')
-  $('result').scrollIntoView({ block: 'start' })
-}
+if (borrowed) count('opened-shared')
