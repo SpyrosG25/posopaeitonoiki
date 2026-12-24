@@ -22,6 +22,7 @@ const FIELDS: Field[] = ['rent', 'area', 'heating', 'building', 'charges', 'heat
 
 interface Entry {
   house: House
+  region: Region
   /** Ό,τι έγραψε ο χρήστης στα αριθμητικά πεδία, όπως το έγραψε */
   typed: Partial<Record<Field, string>>
   /** Τα πεδία που βρέθηκαν στην αγγελία: τα δείχνουμε μαζεμένα, δεν τα ξαναζητάμε */
@@ -34,19 +35,21 @@ interface Entry {
 }
 /** Θέση στη λίστα: 0 = σπίτι Α */
 type Side = number
-interface State { region: Region; tab: Side; done: boolean; entries: Entry[] }
+interface State { tab: Side; done: boolean; entries: Entry[] }
 
-const newEntry = (): Entry => ({ house: emptyHouse(), typed: {}, found: [], url: null, open: false, editing: false, message: '' })
-const newState = (region: Region = 'central'): State => ({ region, tab: 0, done: false, entries: [newEntry(), newEntry()] })
+const newEntry = (region: Region = 'central'): Entry => ({ house: emptyHouse(), region, typed: {}, found: [], url: null, open: false, editing: false, message: '' })
+const newState = (region?: Region): State => ({ tab: 0, done: false, entries: [newEntry(region), newEntry(region)] })
 
 const STORAGE = 'posopaeitonoiki:3'
 let state = load() ?? newState()
 
 function load(): State | null {
   try {
-    const s = JSON.parse(localStorage.getItem(STORAGE) ?? 'null') as State | null
-    const valid = s && s.region in REGION && s.entries?.length >= 1 && s.entries.length <= MAX && s.tab < s.entries.length &&
-      s.entries.every((e) => e.house.heating in HEATING && e.house.building in BUILDING && Array.isArray(e.found))
+    const s = JSON.parse(localStorage.getItem(STORAGE) ?? 'null') as (State & { region?: Region }) | null
+    // Παλιότερα η περιοχή ήταν μία για όλα τα σπίτια.
+    s?.entries?.forEach((e) => { e.region ??= s.region ?? 'central' })
+    const valid = s && s.entries?.length >= 1 && s.entries.length <= MAX && s.tab < s.entries.length &&
+      s.entries.every((e) => e.region in REGION && e.house.heating in HEATING && e.house.building in BUILDING && Array.isArray(e.found))
     return valid ? s : null
   } catch { return null }
 }
@@ -75,7 +78,7 @@ function summary(h: House, f: Field): string {
 const numberInput = (s: Side, f: Field, label: string, hint: string) =>
   `<div><label class="label" for="${f}${s}">${label} <i>${hint}</i></label><input id="${f}${s}" data-side="${s}" data-field="${f}" inputmode="decimal" autocomplete="off"></div>`
 
-const chip = (s: Side, f: 'heating' | 'building', value: string, label: string) =>
+const chip = (s: Side, f: 'heating' | 'building' | 'region', value: string, label: string) =>
   `<label class="${value}"><input type="radio" name="${f}${s}" value="${value}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
 
 function fieldHtml(s: Side, f: Field): string {
@@ -100,6 +103,10 @@ function fieldHtml(s: Side, f: Field): string {
 }
 const toggle = (s: Side, f: Field, label: string): string =>
   `<label><input type="checkbox" id="${f}${s}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
+
+const regionHtml = (s: Side) =>
+  `<fieldset><legend class="label">Πού είναι το σπίτι; <i>αλλάζει πολύ τη θέρμανση</i></legend><div class="chips">${
+    Object.entries(REGION).map(([k, v]) => chip(s, 'region', k, v.label)).join('')}</div></fieldset>`
 
 const button = (action: string, s: Side, label: string, cls = 'primary') =>
   `<button class="${cls}" data-action="${action}" data-side="${s}">${label}</button>`
@@ -151,7 +158,8 @@ function renderEntry(s: Side) {
       ${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">Άνοιγμα</a>` : ''}
       ${button('reset', s, 'Άλλη αγγελία', 'text')}</div></div>` : ''}
     ${message}
-    ${main.length && e.found.length && !e.editing ? '<h3>Συμπλήρωσε όσα λείπουν</h3>' : ''}
+    ${e.found.length && !e.editing ? '<h3>Συμπλήρωσε όσα λείπουν</h3>' : ''}
+    ${regionHtml(s)}
     ${pair(s, main)}
     ${toggles.length ? `<fieldset><legend class="label">Ισχύει κάτι από αυτά;</legend><div class="chips ticks">${toggles.map((f) => fieldHtml(s, f)).join('')}</div></fieldset>` : ''}
     ${following > 0
@@ -164,8 +172,8 @@ function renderEntry(s: Side) {
     const input = find<HTMLInputElement>(`${f}${s}`)
     if (input) input.value = e.typed[f] ?? (e.house[f] === null ? '' : String(e.house[f]).replace('.', ','))
   }
-  for (const f of ['heating', 'building'] as const) {
-    const radio = el.querySelector<HTMLInputElement>(`input[name="${f}${s}"][value="${e.house[f]}"]`)
+  for (const [f, value] of [['heating', e.house.heating], ['building', e.house.building], ['region', e.region]] as const) {
+    const radio = el.querySelector<HTMLInputElement>(`input[name="${f}${s}"][value="${value}"]`)
     if (radio) radio.checked = true
   }
   for (const f of ['heatingInCharges', 'exposed', 'solar'] as const) {
@@ -181,7 +189,7 @@ function readEntry(s: Side) {
     return renderEntry(s)
   }
   const { found, url } = readListing(input)
-  const e = newEntry()
+  const e = newEntry(state.entries[s].region)
   Object.assign(e.house, found)
   e.found = FIELDS.filter((f) => found[f] !== undefined)
   e.url = url
@@ -218,7 +226,7 @@ function render() {
   if (!state.done || !shown.length) return
 
   const house = (s: Side) => state.entries[s].house
-  const costs = new Map<Side, YearlyCost>(shown.map((s) => [s, yearlyCost(house(s), state.region)]))
+  const costs = new Map<Side, YearlyCost>(shown.map((s) => [s, yearlyCost(house(s), state.entries[s].region)]))
   const cost = (s: Side) => costs.get(s)!
   const r = rank(shown.map((s) => ({ name: LETTER[s], cost: cost(s) })))
   const winner = r.winner === null ? null : shown[r.winner]
@@ -291,8 +299,7 @@ const motion = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduc
 
 document.addEventListener('input', (ev) => {
   const el = ev.target as HTMLInputElement
-  if (el.id === 'region') { state.region = el.value as Region; return render() }
-  const f = el.dataset.field as Field | undefined
+  const f = el.dataset.field as Field | 'region' | undefined
   if (!f) return
   const e = state.entries[Number(el.dataset.side) as Side]
   el.removeAttribute('aria-invalid')
@@ -300,6 +307,11 @@ document.addEventListener('input', (ev) => {
     case 'rent': case 'area': case 'charges':
       e.typed[f] = el.value
       e.house[f] = parseNumber(el.value)
+      break
+    case 'region':
+      e.region = el.value as Region
+      // Συνήθως ψάχνεις στην ίδια περιοχή: την παίρνουν και τα σπίτια που δεν έχεις ανοίξει.
+      state.entries.filter(untouched).forEach((x) => { x.region = e.region })
       break
     case 'heating': e.house.heating = el.value as Heating; break
     case 'building': e.house.building = el.value as Building; break
@@ -334,7 +346,7 @@ document.addEventListener('click', (ev) => {
       return build()
     case 'manual': e.open = true; e.message = ''; renderEntry(s); render(); return $(`rent${s}`).focus()
     case 'edit': e.editing = !e.editing; return renderEntry(s)
-    case 'reset': state.entries[s] = newEntry(); renderEntry(s); return render()
+    case 'reset': state.entries[s] = newEntry(e.region); renderEntry(s); return render()
   }
 })
 
@@ -347,14 +359,14 @@ $('fill-charges').addEventListener('click', () => {
 })
 $('add').addEventListener('click', () => {
   if (state.entries.length >= MAX) return
-  state.entries.push(newEntry())
+  state.entries.push(newEntry(state.entries.at(-1)?.region))
   build()
   show(state.entries.length - 1)
   $(`listing${state.entries.length - 1}`).focus()
 })
 $('compare').addEventListener('click', () => next(state.tab))
 $('restart').addEventListener('click', () => {
-  state = newState(state.region)
+  state = newState(state.entries[0].region)
   build()
   scrollTo(0, 0)
 })
@@ -364,8 +376,5 @@ $('copy').addEventListener('click', async () => {
   setTimeout(() => (b.textContent = 'Αντιγραφή'), 1800)
 })
 
-const region = $<HTMLSelectElement>('region')
-region.innerHTML = Object.entries(REGION).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')
-region.value = state.region
 $('as-of').textContent = PRICES_AS_OF
 build()
