@@ -10,6 +10,8 @@ export interface House {
   building: Building
   /** €/μήνα. null = άγνωστα, ΟΧΙ μηδέν */
   charges: number | null
+  /** Τι πλήρωσε κάποιος πέρσι για θέρμανση, € όλο τον χειμώνα. Αν υπάρχει, δεν κάνουμε εκτίμηση. */
+  heatingBill: number | null
   /** Η θέρμανση είναι ήδη μέσα στα κοινόχρηστα */
   heatingInCharges: boolean
   /** Τελευταίος όροφος ή πάνω από πιλοτή */
@@ -19,7 +21,7 @@ export interface House {
 }
 
 export const emptyHouse = (): House => ({
-  rent: null, area: null, heating: 'unknown', building: 'unknown', charges: null,
+  rent: null, area: null, heating: 'unknown', building: 'unknown', charges: null, heatingBill: null,
   heatingInCharges: false, exposed: false, solar: false, autonomy: null,
 })
 
@@ -36,6 +38,8 @@ export interface YearlyCost {
   heating: Estimate
   hotWater: Estimate
   total: Estimate
+  /** Έως πόσο φτάνει ένας μήνας του χειμώνα, €. null αν η θέρμανση είναι μέσα στα κοινόχρηστα. */
+  winterMonth: number | null
 }
 
 export const isComplete = (h: House): boolean => !!h.rent && !!h.area
@@ -49,11 +53,14 @@ export function yearlyCost(h: House, region: Region): YearlyCost {
   const scale = (h.area ?? 0) * REGION[region].factor * (h.exposed ? EXPOSED_FACTOR : 1)
   const heating = h.heatingInCharges
     ? estimate(0, 0)
+    : h.heatingBill !== null ? estimate(h.heatingBill, h.heatingBill)
     : estimate(need[0] * price[0] * scale, need[1] * price[1] * scale)
 
   const hotWater = estimate(...HOT_WATER[h.solar ? 'solar' : 'electric'])
   const fixed = rent + (charges ?? 0)
   const add = (k: keyof Estimate) => fixed + heating[k] + hotWater[k]
 
-  return { rent, charges, heating, hotWater, total: { low: add('low'), mid: add('mid'), high: add('high') } }
+  const winterMonth = h.heatingInCharges ? null : (fixed + hotWater.high) / 12 + heating.high / REGION[region].months
+
+  return { rent, charges, heating, hotWater, winterMonth, total: { low: add('low'), mid: add('mid'), high: add('high') } }
 }

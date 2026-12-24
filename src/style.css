@@ -109,6 +109,7 @@ h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; lett
 #totals { text-align: center; }
 #totals span { display: block; font-size: 15px; color: #d8c5da; }
 #totals b { display: block; font-size: min(60px, calc(88vw / var(--n) / 3.7), 13vw); font-weight: 800; line-height: 1.08; letter-spacing: -0.03em; white-space: nowrap; }
+#totals .winter { margin-top: 4px; font-size: 14px; line-height: 1.3; color: #b9a1bd; }
 #totals .win b { color: var(--sun); }
 #deal { max-width: 560px; margin: 26px auto 0; padding: 18px 22px; border-radius: 18px; background: #4a3252; text-align: center; }
 #deal h3 { font-size: 17px; font-weight: 800; }
@@ -127,6 +128,8 @@ h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; lett
 .duo .half i { border-radius: 5px 0 0 5px; }
 .duo .half + .half i { border-radius: 0 5px 5px 0; }
 .duo .half i.unknown, .half i.unknown { background: repeating-linear-gradient(120deg, #d8c5da 0 4px, transparent 4px 9px); }
+#share { display: block; width: min(100%, 450px); min-height: 56px; margin: 26px auto 0; border: 0; border-radius: 16px; background: var(--sun); color: var(--ink); font-size: 18px; font-weight: 800; }
+#share:hover { filter: brightness(1.06); }
 #actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
 #actions button { flex: 0 1 220px; min-height: 52px; border: 1.5px solid #fff; border-radius: 14px; background: #fff; color: var(--ink); font-weight: 600; }
 #actions .secondary { background: none; color: #fff; }
@@ -138,6 +141,16 @@ h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; lett
 #questions h3 { font-size: 19px; font-weight: 800; color: var(--c); }
 #questions li { padding: 12px 0; border-top: 1px solid var(--line); }
 #questions li:first-child { border: 0; }
+
+#borrowed { margin-top: 14px; font-size: 16px; }
+#borrowed button { min-height: 44px; padding: 0 4px; border: 0; background: none; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
+#letter { width: min(100% - 32px, 560px); max-height: calc(100dvh - 32px); padding: 26px; border: 0; border-radius: 22px; background: #fff; color: var(--ink); --c: var(--ink); }
+#letter::backdrop { background: rgb(42 23 51 / 0.6); }
+#letter[open] { display: grid; gap: 14px; }
+#letter h2 { font-size: 24px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
+#letter p { margin-top: -8px; color: var(--dim); }
+#letter textarea { width: 100%; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; font-size: 16px; line-height: 1.5; resize: vertical; }
+#questions .text { margin: 4px 0 8px; }
 
 footer { max-width: 62ch; margin: auto; padding: 36px 18px 48px; font-size: 14px; color: var(--dim); text-align: center; text-wrap: pretty; }
 

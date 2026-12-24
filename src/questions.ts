@@ -7,7 +7,7 @@ export function questions(h: House): string[] {
     ? 'Πόσα είναι τα κοινόχρηστα τον μήνα, και τι έχουν μέσα;'
     : 'Μπορώ να δω τα κοινόχρηστα του περσινού Ιανουαρίου και Φεβρουαρίου;')
   if (!h.heatingInCharges) {
-    if (h.heating === 'unknown') list.push('Με τι ζεσταίνεται το σπίτι;')
+    if (h.heating === 'unknown' && h.heatingBill === null) list.push('Με τι ζεσταίνεται το σπίτι;')
     if (h.autonomy === 'central') list.push('Ποιες ώρες ανάβει η κεντρική θέρμανση; Αν κλείσω τα σώματα, πόσο πληρώνω;')
     else if (h.heating === 'oil' && h.autonomy === null) list.push('Υπάρχει αυτονομία; Αν δεν ανάψω καθόλου, πόσο πάγιο πληρώνω;')
     if (h.heating === 'gas' && h.autonomy !== 'central') list.push('Ο μετρητής αερίου είναι δικός μου ή κοινός;')
