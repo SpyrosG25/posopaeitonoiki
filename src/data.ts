@@ -16,12 +16,12 @@ export const HEATING = {
   airCon: { label: 'Κλιματιστικό', cost: [0.064, 0.124] },
   electric: { label: 'Ηλεκτρικά σώματα', cost: [0.225, 0.434] },
   pellet: { label: 'Πέλετ', cost: [0.129, 0.129] },
-  wood: { label: 'Ξύλα, ενεργειακό τζάκι', cost: [0.079, 0.121] },
+  wood: { label: 'Ξύλα', cost: [0.079, 0.121] },
   unknown: { label: 'Δεν ξέρω', cost: [0.07, 0.207] },
 } as const satisfies Record<string, { label: string; cost: Range }>
 export type Heating = keyof typeof HEATING
 
-/** kWh θερμότητας ανά τ.μ. για μία σεζόν στην Αθήνα. Δική μας εκτίμηση, δες README. */
+/** kWh θερμότητας ανά τ.μ. για μία σεζόν στην Αθήνα. Δική μας εκτίμηση. */
 export const BUILDING = {
   pre1980: { label: 'Πριν το 1980', need: [55, 80] },
   from1980: { label: '1980–2010', need: [45, 65] },

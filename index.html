@@ -11,54 +11,51 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
 <body>
-<header class="sky" id="top">
-  <div class="say">
-    <h1 class="headline">Πόσο πάει το νοίκι;</h1>
-    <p>Το νοίκι είναι μόνο η αρχή. Βάλε δύο αγγελίες και δες ποιο σπίτι σου βγαίνει φτηνότερο.</p>
+<header class="day">
+  <div class="intro">
+    <h1>Πόσο πάει το νοίκι;</h1>
+    <p>Σύγκρινε δύο σπίτια με όλα τα έξοδα μέσα, όχι μόνο το ενοίκιο.</p>
+    <label class="region"><span>Τα σπίτια είναι σε</span><select id="region"></select></label>
   </div>
   <svg class="hill" viewBox="0 0 400 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110C50 92 78 52 128 44s72 40 118 34 70-50 110-46 30 20 44 26V190H0Z" fill="#c67f9d"/><path d="M0 142c60-22 90-10 140-18s90 22 140 8 80-20 120-10v68H0Z" fill="#a9648c"/></svg>
-  <svg class="town" id="roofs" viewBox="0 0 400 104" aria-hidden="true"></svg>
 </header>
 
 <main>
-  <div class="wrap" id="form">
-    <div id="tabs">
-      <button id="tab0" data-action="tab" data-side="0"></button>
-      <button id="tab1" data-action="tab" data-side="1"></button>
-    </div>
-    <div class="entry" id="entry0"></div>
-    <div class="entry" id="entry1" hidden></div>
+  <div id="houses">
+      <button class="house" id="tab0" data-action="tab" data-side="0" aria-label="Σπίτι Α">
+        <svg id="house0" viewBox="-8 0 152 216" aria-hidden="true"></svg><span class="sign" id="sign0"></span>
+      </button>
+      <button class="house" id="tab1" data-action="tab" data-side="1" aria-label="Σπίτι Β">
+        <svg id="house1" viewBox="-8 0 152 216" aria-hidden="true"></svg><span class="sign" id="sign1"></span>
+      </button>
+    <section class="entry" id="entry0" aria-label="Σπίτι Α"></section>
+    <section class="entry" id="entry1" aria-label="Σπίτι Β"></section>
   </div>
+  <button id="compare">Δες ποιο συμφέρει</button>
 
-  <div id="result" hidden>
-    <section class="sky" id="answer" tabindex="-1">
-      <div class="say">
-        <h2 class="headline" id="verdict"></h2>
+  <div id="result" tabindex="-1" hidden>
+    <section class="night">
+      <svg class="stars" viewBox="0 0 800 100" preserveAspectRatio="xMidYMin slice" fill="#fff" aria-hidden="true"><circle cx="40" cy="30" r="1.2"/><circle cx="110" cy="70" r="1"/><circle cx="190" cy="24" r="1.4"/><circle cx="260" cy="58" r="1"/><circle cx="330" cy="20" r="1.2"/><circle cx="420" cy="48" r="1"/><circle cx="500" cy="26" r="1.3"/><circle cx="585" cy="64" r="1"/><circle cx="660" cy="30" r="1.1"/><circle cx="735" cy="72" r="1.3"/><circle cx="780" cy="22" r="1"/></svg>
+      <div class="verdict">
+        <h2 id="verdict"></h2>
         <p id="detail"></p>
         <button id="fill-charges" hidden></button>
       </div>
-      <svg class="hill" viewBox="0 0 400 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110C50 92 78 52 128 44s72 40 118 34 70-50 110-46 30 20 44 26V190H0Z" fill="#c67f9d"/><path d="M0 142c60-22 90-10 140-18s90 22 140 8 80-20 120-10v68H0Z" fill="#a9648c"/></svg>
-      <svg class="town" id="town" viewBox="0 0 400 216" role="img" aria-label="Δύο πολυκατοικίες, σπίτι Α και σπίτι Β"></svg>
+      <div class="street" aria-hidden="true">
+        <svg id="night0" viewBox="-8 0 152 216"></svg><svg id="night1" viewBox="-8 0 152 216"></svg>
+      </div>
+      <svg class="hill" viewBox="0 0 400 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110C50 92 78 52 128 44s72 40 118 34 70-50 110-46 30 20 44 26V190H0Z" fill="#6a4270"/><path d="M0 142c60-22 90-10 140-18s90 22 140 8 80-20 120-10v68H0Z" fill="#523159"/></svg>
     </section>
-    <section id="bill"><div class="wrap">
-      <table><tbody id="rows"></tbody></table>
-      <label>Περιοχή, για τη θέρμανση<select id="region"></select></label>
+    <section class="bill">
+      <div id="totals"></div>
+      <ul id="rows"></ul>
       <div id="actions"><button id="copy">Αντιγραφή</button><button id="restart" class="secondary">Νέα σύγκριση</button></div>
-    </div></section>
-    <section id="ask"><div class="wrap"><h2>Ρώτα πριν υπογράψεις</h2><ul id="questions"></ul></div></section>
+    </section>
+    <section class="ask"><h2>Ρώτα πριν υπογράψεις</h2><ul id="questions"></ul></section>
   </div>
-
-  <section><div class="wrap" id="last"><details><summary>Πώς βγαίνουν τα νούμερα</summary>
-<p>Κόστος χρόνου = 12 ενοίκια + 12 κοινόχρηστα + θέρμανση μιας σεζόν + ζεστό νερό. Το υπόλοιπο ρεύμα, το νερό και το ίντερνετ δεν μπαίνουν, γιατί θα τα πλήρωνες και στα δύο. Όσα κοινόχρηστα δεν ξέρουμε δεν τα μετράμε για μηδέν: σου λέμε μέχρι πόσο συμφέρουν.</p>
-<ul><li><b>Πόση θερμότητα θέλει το σπίτι</b> στην Αθήνα, τον χρόνο: 55–80 kWh/τ.μ. πριν το 1980, 45–65 από 1980 έως 2010, 30–45 για νεότερα ή μονωμένα. Είναι δική μας εκτίμηση, με βάση <a href="https://episcope.eu/fileadmin/tabula/public/docs/brochure/GR_TABULA_TypologyBrochure_NOA.pdf">στοιχεία του Αστεροσκοπείου για ελληνικές πολυκατοικίες</a>, <a href="https://www.mdpi.com/2076-3417/11/14/6254">μετρήσεις σε κατοικίες</a> και το παράδειγμα της Pricefox.</li>
-<li><b>Ενεργειακή κλάση:</b> αν τη βάλεις, μετράει αυτή και όχι το έτος. Τα όρια των κλάσεων τα ορίζει <a href="https://www.opengov.gr/minenv/?p=172">ο κανονισμός</a>, αλλά τις kWh ανά κλάση τις εκτιμήσαμε εμείς: από 15–30 για Α έως 58–88 για Η. Κρατήσαμε μικρότερες διαφορές από το πιστοποιητικό, γιατί σε <a href="https://www.sciencedirect.com/science/article/abs/pii/S0306261915014774">8.500 ελληνικές κατοικίες</a> η πραγματική κατανάλωση ήταν κατά μέσο όρο στο 56% της υπολογισμένης. Η κλάση μετράει και το σύστημα θέρμανσης, οπότε δεν δείχνει μόνο τη μόνωση.</li>
-<li><b>Ζεστό νερό:</b> 153–440 € τον χρόνο με ηλεκτρικό θερμοσίφωνα, 61–132 € με ηλιακό. Το εύρος πάει από <a href="https://selectra.gr/energeia/odigoi/iliakos-thermosifonas">μέσο νοικοκυριό</a> έως <a href="https://www.4green.gr/news/data/glitwste-lefta/Hliakos-Thermosifwnas---Analytikos-Odhgos-Ti-einai-pws-leitoyrgei-kai-poies-einai-oi-times-toy_158011.asp">δύο άτομα με πολύ ζεστό νερό</a>. Αν το νερό ζεσταίνεται με αέριο, το ποσό είναι διαφορετικό.</li>
-<li><b>Τι κοστίζει η μία kWh θερμότητας:</b> από τη <a href="https://www.pricefox.gr/νέα-έρευνες/κόστος-θέρμανσης/">σύγκριση της Pricefox</a>, με τιμές του μήνα: <span id="as-of"></span>. Το πετρέλαιο μετράει με και χωρίς την έκπτωση των 40 λεπτών.</li>
-<li><b>Δικές μας παραδοχές:</b> 30% λιγότερη θέρμανση στην Κρήτη και τα νησιά του νότου, 50% περισσότερη στη Θεσσαλονίκη και τη Βόρεια Ελλάδα, διπλάσια στα πολύ κρύα, 15% παραπάνω σε τελευταίο όροφο ή πάνω από πιλοτή.</li></ul>
-<p>Είναι εκτίμηση. Οι ώρες που ανάβεις και τα κουφώματα αλλάζουν πολύ το ποσό. Ένας περσινός λογαριασμός είναι πάντα καλύτερος.</p>
-<p><b>Οι αγγελίες:</b> το Spitogatos και η Χρυσή Ευκαιρία δεν επιτρέπουν αυτόματη ανάγνωση. Από σύνδεσμο της Χρυσής Ευκαιρίας παίρνουμε το ενοίκιο και τα τετραγωνικά που γράφει ο ίδιος ο σύνδεσμος. Το κείμενο που επικολλάς διαβάζεται στη συσκευή σου και δεν στέλνεται πουθενά.</p>
-  </details></div></section>
 </main>
+
+<footer>Τα ποσά είναι εκτίμηση, με τιμές ενέργειας: <span id="as-of"></span>. Ένας περσινός λογαριασμός είναι πάντα πιο ακριβής. Ό,τι γράφεις μένει στη συσκευή σου.</footer>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
