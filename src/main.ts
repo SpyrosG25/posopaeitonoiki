@@ -7,7 +7,7 @@ import type { Building, Heating, Region } from './data'
 import { escapeHtml, euro, parseNumber } from './format'
 import { readListing } from './listing'
 import { questions } from './questions'
-import { rank } from './rank'
+import { rank, targets } from './rank'
 
 const pictures = import.meta.glob<string>('./buildings/*.webp', { eager: true, import: 'default' })
 /** Τρία κτίρια που εναλλάσσονται: απόγευμα, νύχτα, νύχτα με φώτα. */
@@ -76,7 +76,7 @@ function summary(h: House, f: Field): string {
 }
 
 const numberInput = (s: Side, f: Field, label: string, hint: string) =>
-  `<div><label class="label" for="${f}${s}">${label} <i>${hint}</i></label><input id="${f}${s}" data-side="${s}" data-field="${f}" inputmode="decimal" autocomplete="off"></div>`
+  `<div><label class="label" for="${f}${s}">${label} <i>${hint}</i></label><input id="${f}${s}" data-side="${s}" data-field="${f}" inputmode="decimal" autocomplete="off"><p class="check" id="check-${f}${s}" role="status"></p></div>`
 
 const chip = (s: Side, f: 'heating' | 'building' | 'region', value: string, label: string) =>
   `<label class="${value}"><input type="radio" name="${f}${s}" value="${value}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
@@ -137,8 +137,8 @@ function renderEntry(s: Side) {
 
   if (!e.open) {
     const kept = find<HTMLTextAreaElement>(`listing${s}`)?.value ?? ''
-    el.innerHTML = `<div><label class="label" for="listing${s}">Σύνδεσμος ή κείμενο της αγγελίας</label>
-      <textarea id="listing${s}" data-side="${s}" placeholder="https://…" autocomplete="off"></textarea></div>
+    el.innerHTML = `<div><label class="label" for="listing${s}">Κείμενο της αγγελίας <i>αντέγραψε όλη τη σελίδα και επικόλλησέ τη εδώ</i></label>
+      <textarea id="listing${s}" data-side="${s}" placeholder="Επικόλληση" autocomplete="off"></textarea></div>
       ${message}${button('read', s, 'Συνέχεια')}${button('manual', s, 'Τα γράφω εγώ', 'text')}
       ${state.entries.length > 2 ? button('remove', s, 'Αφαίρεση σπιτιού', 'text') : ''}`
     $<HTMLTextAreaElement>(`listing${s}`).value = kept
@@ -165,7 +165,7 @@ function renderEntry(s: Side) {
     ${following > 0
       ? button('forward', s, `Επόμενο: σπίτι ${LETTER[following]}`, 'primary narrow') + button('next', s, 'Δες το αποτέλεσμα τώρα', 'text narrow')
       : button('next', s, 'Δες το αποτέλεσμα', 'primary narrow')}
-    ${hasListing ? '' : button('reset', s, 'Έχω σύνδεσμο ή κείμενο', 'text')}
+    ${hasListing ? '' : button('reset', s, 'Έχω αγγελία', 'text')}
     ${state.entries.length > 2 ? button('remove', s, 'Αφαίρεση σπιτιού', 'text') : ''}`
 
   for (const f of ['rent', 'area', 'charges'] as const) {
@@ -180,12 +180,24 @@ function renderEntry(s: Side) {
     const box = find<HTMLInputElement>(`${f}${s}`)
     if (box) box.checked = e.house[f]
   }
+  check(s)
+}
+
+/** Ποσά έξω από τα συνηθισμένα δεν τα κόβουμε, απλώς ρωτάμε. */
+const USUAL = { rent: [100, 5000], area: [15, 400], charges: [0, 600] } as const
+function check(s: Side) {
+  for (const f of ['rent', 'area', 'charges'] as const) {
+    const el = find(`check-${f}${s}`)
+    const n = state.entries[s].house[f]
+    const odd = n !== null && (n < USUAL[f][0] || n > USUAL[f][1])
+    if (el) el.textContent = odd ? `Σίγουρα ${n.toLocaleString('el-GR')} ${f === 'area' ? 'τ.μ.' : '€ τον μήνα'};` : ''
+  }
 }
 
 function readEntry(s: Side) {
   const input = $<HTMLTextAreaElement>(`listing${s}`).value.trim()
   if (!input) {
-    state.entries[s].message = 'Βάλε πρώτα τον σύνδεσμο ή το κείμενο της αγγελίας.'
+    state.entries[s].message = 'Επικόλλησε πρώτα το κείμενο της αγγελίας.'
     return renderEntry(s)
   }
   const { found, url } = readListing(input)
@@ -228,7 +240,9 @@ function render() {
   const house = (s: Side) => state.entries[s].house
   const costs = new Map<Side, YearlyCost>(shown.map((s) => [s, yearlyCost(house(s), state.entries[s].region)]))
   const cost = (s: Side) => costs.get(s)!
-  const r = rank(shown.map((s) => ({ name: LETTER[s], cost: cost(s) })))
+  const candidates = shown.map((s) => ({ name: LETTER[s], cost: cost(s) }))
+  const r = rank(candidates)
+  const deals = targets(candidates, r.order)
   const winner = r.winner === null ? null : shown[r.winner]
   const missing = r.missingCharges === null ? null : shown[r.missingCharges]
 
@@ -247,6 +261,10 @@ function render() {
   $('totals').innerHTML = shown.map((s) => `<div class="${winner === s ? 'win' : ''}"><span>Σπίτι ${LETTER[s]}</span><b>${euro(cost(s).total.mid / 12)}</b><span>${
     cost(s).charges === null ? '+ κοινόχρηστα' : 'τον μήνα'}</span></div>`).join('')
 
+  $('deal').hidden = !deals.length
+  $('deals').innerHTML = deals.map((t) =>
+    `<li>Το ${candidates[t.index].name} γίνεται φτηνότερο με ενοίκιο κάτω από <b>${euro(t.rent)}</b>, δηλαδή ${euro(t.drop)} λιγότερα.</li>`).join('')
+
   // Οι μπάρες έχουν όλες την ίδια κλίμακα, άρα το μήκος δείχνει πραγματικά ευρώ.
   const longest = Math.max(...shown.map((s) => cost(s).rent))
   const row = (label: string, amount: (s: Side) => number | null, text: (s: Side) => string) =>
@@ -264,7 +282,8 @@ function render() {
     questions(house(s)).map((q) => `<li>${q}</li>`).join('')}</ul></section>`).join('')
 
   shareText = `${r.title.join('')}. ${r.detail} ${shown.map((s) =>
-    `Σπίτι ${LETTER[s]}: ${euro(cost(s).total.mid / 12)}/μήνα${cost(s).charges === null ? ' χωρίς τα κοινόχρηστα' : ''}`).join(', ')} (εκτίμηση με θέρμανση και ζεστό νερό).`
+    `Σπίτι ${LETTER[s]}: ${euro(cost(s).total.mid / 12)}/μήνα${cost(s).charges === null ? ' χωρίς τα κοινόχρηστα' : ''}`).join(', ')} (εκτίμηση με θέρμανση και ζεστό νερό).${
+    deals.map((t) => ` Το ${candidates[t.index].name} γίνεται φτηνότερο με ενοίκιο κάτω από ${euro(t.rent)}.`).join('')}`
 }
 
 /** Πάει στο πρώτο σπίτι που έχει ανοίξει και του λείπει κάτι. Αλλιώς δείχνει το αποτέλεσμα. */
@@ -307,6 +326,7 @@ document.addEventListener('input', (ev) => {
     case 'rent': case 'area': case 'charges':
       e.typed[f] = el.value
       e.house[f] = parseNumber(el.value)
+      check(Number(el.dataset.side))
       break
     case 'region':
       e.region = el.value as Region

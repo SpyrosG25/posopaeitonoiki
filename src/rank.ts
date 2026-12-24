@@ -15,6 +15,22 @@ export interface Ranking {
   missingCharges: number | null
 }
 
+/** Μέχρι πού πρέπει να πέσει το ενοίκιο ενός σπιτιού για να γίνει το φτηνότερο. Σε € τον μήνα. */
+export interface Target { index: number; rent: number; drop: number }
+
+export function targets(list: readonly Candidate[], order: readonly number[]): Target[] {
+  const [best, ...rest] = order
+  const reference = list[best].cost
+  return rest.flatMap((index) => {
+    const c = list[index].cost
+    // Αν ξέρουμε κοινόχρηστα μόνο για το ένα, το νούμερο θα ήταν παραπλανητικό.
+    if ((c.charges === null) !== (reference.charges === null)) return []
+    const rent = Math.floor((c.rent - (c.total.mid - reference.total.mid)) / 12)
+    const drop = Math.round(c.rent / 12) - rent
+    return rent > 0 && drop >= 5 ? [{ index, rent, drop }] : []
+  })
+}
+
 /** Κάτω από αυτή τη διαφορά τον χρόνο, τα θεωρούμε ίδια. */
 const TOO_CLOSE = 60
 const LEVELS = ['low', 'mid', 'high'] as const
