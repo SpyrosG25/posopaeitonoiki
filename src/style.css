@@ -157,9 +157,9 @@ h1 span { display: block; font-weight: 500; }
 #rows th, #rows td { padding: 13px 18px; text-align: right; vertical-align: top; font-size: 18px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
 #rows tr > :first-child { position: sticky; left: 0; background: #4a3252; text-align: left; font-weight: 400; }
 #rows thead th { color: var(--bar); font-weight: 800; }
-#rows tbody tr { border-top: 1px solid #ffffff1f; }
+#rows tbody tr > * { box-shadow: inset 0 1px #6b5573; }
 #rows small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: #d8c5da; }
-#rows tbody tr:last-child { border-top: 2px solid #ffffff66; }
+#rows tbody tr:last-child > * { box-shadow: inset 0 2px #a893ae; }
 #rows tbody tr:last-child td { font-size: 22px; font-weight: 800; }
 #rows tbody tr:last-child th { font-weight: 800; }
 @media (max-width: 819px) {
