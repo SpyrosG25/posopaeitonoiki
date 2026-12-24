@@ -1,0 +1,116 @@
+:root {
+  color-scheme: light;
+  --ink: #35203b;
+  --dim: #6d5872;
+  --a: #1a7354;
+  --b: #2857b8;
+  --sun: #ffd27a;
+  --lilac: #f4eaf3;
+  --line: #dccbdb;
+}
+[data-side='0'], #entry0 { --c: var(--a); }
+[data-side='1'], #entry1 { --c: var(--b); }
+
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.5 'Commissioner Variable', system-ui, sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ul { margin: 0; }
+h2 { font-size: 27px; line-height: 1.1; font-weight: 800; letter-spacing: -0.01em; }
+input, select, button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--b); }
+fieldset { border: 0; margin: 0; padding: 0; }
+:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1000px; margin: auto; padding: 36px max(18px, env(safe-area-inset-left)); }
+
+/* Ουρανός και πολυκατοικίες */
+.sky { position: relative; overflow: hidden; text-align: center; background: linear-gradient(#f39c97, #fcd9b4 85%); }
+.say { position: relative; z-index: 2; max-width: 660px; margin: auto; padding: 28px 18px 0; }
+.say p { margin-top: 10px; font-size: 17px; text-wrap: pretty; }
+.headline { font-size: clamp(32px, 8.2vw, 50px); line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.hill { position: absolute; inset: auto 0 0; width: 100%; height: 170px; }
+#top .hill { height: 104px; }
+.town { display: block; position: relative; width: min(100%, 520px); margin: 4px auto 0; }
+.window { transition: fill 0.5s; }
+#answer { outline: 0; }
+#fill-charges { min-height: 46px; margin-top: 12px; padding: 6px 18px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 600; }
+
+/* Φόρμα */
+#form { max-width: 620px; padding-top: 20px; }
+#tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; scroll-margin-top: 12px; }
+#tabs button { min-height: 62px; padding: 6px; border: 2px solid var(--line); border-radius: 16px; background: #fff; font-size: 18px; font-weight: 800; line-height: 1.2; }
+#tabs small { display: block; font-size: 14px; font-weight: 400; color: var(--dim); }
+#tabs [aria-pressed='true'] { background: var(--c); border-color: var(--c); color: #fff; }
+#tabs [aria-pressed='true'] small { color: #fff; }
+
+.entry { display: grid; gap: 18px; margin-top: 22px; }
+.entry h3 { font-size: 21px; font-weight: 800; }
+.label { display: block; margin-bottom: 6px; padding: 0; font-size: 15px; font-weight: 600; }
+.label i { font-style: normal; font-weight: 400; color: var(--dim); }
+.entry input[inputmode], .entry select, .entry textarea, #region {
+  width: 100%; height: 52px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-size: 17px;
+}
+.entry input[aria-invalid] { border-color: #c0263a; }
+.entry textarea { display: block; height: 82px; padding: 12px 14px; resize: none; line-height: 1.35; }
+.entry select, #region {
+  appearance: none; padding-right: 34px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2335203b' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+
+.primary { width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--c); color: #fff; font-size: 17px; font-weight: 600; }
+.text { justify-self: center; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.message { font-size: 15px; line-height: 1.45; }
+.message:empty { display: none; }
+
+.found { padding: 14px 16px 6px; border-radius: 16px; background: var(--lilac); }
+.found ul { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; list-style: none; font-size: 18px; font-weight: 600; }
+.found div { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.found .text, .found a { font-size: 15px; }
+.found a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 600; text-underline-offset: 4px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips + .label { margin-top: 12px; }
+.chips label { position: relative; flex: 1 0 auto; }
+.chips span { display: grid; place-items: center; min-width: 39px; height: 46px; padding: 0 6px; border-radius: 10px; background: var(--lilac); font-size: 15px; font-weight: 600; }
+.chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.chips input:checked + span { background: var(--c); color: #fff; }
+.chips input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.toggle { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 9px 0; border-top: 1px solid var(--line); line-height: 1.3; cursor: pointer; }
+.toggle input {
+  appearance: none; flex: none; order: 2; width: 48px; height: 28px; margin: 0 0 0 auto; border-radius: 14px; cursor: pointer;
+  background: radial-gradient(circle at 14px 14px, #fff 10.5px, transparent 11px), #a893aa;
+}
+.toggle input:checked { background: radial-gradient(circle at 34px 14px, #fff 10.5px, transparent 11px), var(--c); }
+
+/* Αποτέλεσμα */
+#bill { background: var(--ink); color: #fff; }
+#bill .wrap { max-width: 640px; padding-block: 20px 26px; }
+#bill label { display: block; margin-top: 18px; font-size: 15px; font-weight: 600; }
+#region { margin-top: 6px; color: var(--ink); }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td, th { padding: 9px 0; border-top: 1px solid #5a4161; text-align: center; font-weight: 600; }
+th { width: 112px; font-size: 14px; font-weight: 400; line-height: 1.25; color: #d8c5da; }
+.total td, .total th { padding-top: 0; border: 0; }
+.total th { width: 112px; }
+.total td { white-space: nowrap; font-size: clamp(25px, 7.6vw, 42px); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.total small { display: block; font-size: 15px; font-weight: 600; letter-spacing: 0; color: #d8c5da; }
+.total .win { color: var(--sun); }
+#actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+#actions button { flex: 1 1 150px; min-height: 52px; border: 1.5px solid #fff; border-radius: 14px; background: #fff; color: var(--ink); font-weight: 600; }
+#actions .secondary { background: none; color: #fff; }
+
+#ask { background: var(--lilac); }
+#questions { max-width: 720px; margin-top: 14px; padding: 0; list-style: none; }
+#questions li { padding: 13px 0; border-top: 1px solid #d9c3d8; }
+.side0 { color: var(--a); }
+.side1 { color: var(--b); }
+
+/* Πώς βγαίνουν τα νούμερα */
+#last { padding-block: 18px 40px; }
+details { max-width: 68ch; overflow-wrap: anywhere; }
+summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+details p, details li { margin-top: 10px; }
+details ul { padding-left: 20px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
