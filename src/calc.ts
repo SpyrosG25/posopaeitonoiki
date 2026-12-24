@@ -1,5 +1,5 @@
 import { BUILDING, EXPOSED_FACTOR, HEATING, HOT_WATER } from './data'
-import type { Building, Heating } from './data'
+import type { Building, Heating, Water } from './data'
 import { PLACES } from './places'
 import type { Place } from './places'
 
@@ -18,13 +18,13 @@ export interface House {
   heatingInCharges: boolean
   /** Τελευταίος όροφος ή πάνω από πιλοτή */
   exposed: boolean
-  solar: boolean
+  water: Water
   autonomy: 'autonomous' | 'central' | null
 }
 
 export const emptyHouse = (): House => ({
   rent: null, area: null, heating: 'unknown', building: 'unknown', charges: null, heatingBill: null,
-  heatingInCharges: false, exposed: false, solar: false, autonomy: null,
+  heatingInCharges: false, exposed: false, water: 'unknown', autonomy: null,
 })
 
 /** Εκτίμηση: χαμηλή, μεσαία, υψηλή. */
@@ -58,7 +58,8 @@ export function yearlyCost(h: House, place: Place): YearlyCost {
     : h.heatingBill !== null ? estimate(h.heatingBill, h.heatingBill)
     : estimate(need[0] * price[0] * scale, need[1] * price[1] * scale)
 
-  const hotWater = estimate(...HOT_WATER[h.solar ? 'solar' : 'electric'])
+  const water = HOT_WATER[h.water].cost
+  const hotWater = estimate(water[0], water[1])
   const fixed = rent + (charges ?? 0)
   const add = (k: keyof Estimate) => fixed + heating[k] + hotWater[k]
 

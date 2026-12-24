@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyHouse, yearlyCost } from '../src/calc'
 import type { House } from '../src/calc'
-import { BUILDING, HEATING } from '../src/data'
-import type { Building, Heating } from '../src/data'
+import { BUILDING, HEATING, HOT_WATER } from '../src/data'
+import type { Building, Heating, Water } from '../src/data'
 import { PLACES } from '../src/places'
 import type { Place } from '../src/places'
 import { parseNumber } from '../src/format'
@@ -16,9 +16,9 @@ describe('κόστος', () => {
     for (const heating of Object.keys(HEATING) as Heating[])
       for (const building of Object.keys(BUILDING) as Building[])
         for (const region of Object.keys(PLACES) as Place[])
-          for (const solar of [true, false])
+          for (const water of Object.keys(HOT_WATER) as Water[])
             for (const heatingInCharges of [true, false]) {
-              const c = yearlyCost(house({ rent: 555, area: 20, heating, building, solar, heatingInCharges }), region)
+              const c = yearlyCost(house({ rent: 555, area: 20, heating, building, water, heatingInCharges }), region)
               expect(c.total.low).toBeGreaterThan(555 * 12)
               expect(c.total.low).toBeLessThanOrEqual(c.total.mid)
               expect(c.total.mid).toBeLessThanOrEqual(c.total.high)
@@ -35,7 +35,7 @@ describe('κόστος', () => {
 
   it('ο ηλιακός μειώνει το κόστος', () => {
     const h = { rent: 600, area: 60 }
-    expect(yearlyCost(house({ ...h, solar: true }), 'athens').total.mid).toBeLessThan(yearlyCost(house(h), 'athens').total.mid)
+    expect(yearlyCost(house({ ...h, water: 'solar' }), 'athens').total.mid).toBeLessThan(yearlyCost(house(h), 'athens').total.mid)
   })
 
   it('όταν η θέρμανση είναι στα κοινόχρηστα δεν μετράει δύο φορές', () => {
@@ -59,7 +59,7 @@ describe('κατάταξη', () => {
   })
 
   it('δεν βγάζει φτηνότερο αν του λείπουν τα κοινόχρηστα', () => {
-    const r = judge(house({ ...base, area: 45, rent: 550, charges: 25 }), house({ ...base, rent: 555, solar: true }))
+    const r = judge(house({ ...base, area: 45, rent: 550, charges: 25 }), house({ ...base, rent: 555, water: 'solar' }))
     expect(r).toMatchObject({ winner: null, missingCharges: 1 })
     expect(r.title[1]).toMatch(/^35/)
   })

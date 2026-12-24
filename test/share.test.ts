@@ -9,7 +9,7 @@ const house = (h: Partial<House>): House => ({ ...emptyHouse(), ...h })
 describe('σύνδεσμος σύγκρισης', () => {
   it('ανοίγει ακριβώς όπως στάλθηκε', () => {
     const list = [
-      { place: 'larisa', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', solar: true }) },
+      { place: 'larisa', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', water: 'gas' }) },
       { place: 'athens', house: house({ rent: 650, area: 70, exposed: true, heatingInCharges: true }) },
     ] as const
     expect(decode(`#${encode(list)}`, 6)).toEqual(list)
@@ -24,6 +24,12 @@ describe('σύνδεσμος σύγκρισης', () => {
   })
   it('ανοίγει και συνδέσμους από πριν μπουν οι πόλεις', () => {
     expect(decode('#v1=cold_600_80_oil_classA___0_', 6)?.[0].place).toBe('kozani')
+  })
+  it('θυμάται τον ηλιακό από παλιούς συνδέσμους', () => {
+    const water = (link: string) => decode(link, 6)?.[0].house.water
+    expect(water('#v1=athens_600_80_oil_classA___4_')).toBe('solar')
+    expect(water('#v1=athens_600_80_oil_classA___0_')).toBe('unknown')
+    expect(decode('#v1=athens_600_80_oil_classA___0__toString', 6)).toBeNull()
   })
   it('δεν δέχεται περισσότερα σπίτια από όσα χωράνε', () => {
     const one = { place: 'athens', house: house({ rent: 1, area: 1 }) } as const

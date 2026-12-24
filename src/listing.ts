@@ -52,7 +52,7 @@ export function readText(raw: string): Found {
   // Κάποια σάιτ γράφουν ΟΛΑ τα πιθανά χαρακτηριστικά σε κάθε αγγελία, ένα ανά γραμμή,
   // ακόμα κι όσα δεν υπάρχουν. Γι' αυτό μετράνε μόνο μέσα σε κανονικές προτάσεις.
   const prose = text.split('\n').filter((line) => line.length > 45).join('\n')
-  if (/ηλιακο(?:σ|υ|ν)?(?![α-ω])/.test(prose) && !/χωρισ ηλιακο/.test(prose)) found.solar = true
+  if (/ηλιακο(?:σ|υ|ν)?(?![α-ω])/.test(prose) && !/χωρισ ηλιακο/.test(prose)) found.water = 'solar'
   if (/ρετιρε|τελευται(?:οσ|ου|ο)[^.\n]{0,8} ?οροφο|πανω απο πιλοτη/.test(prose)) found.exposed = true
 
   return found

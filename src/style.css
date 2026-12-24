@@ -3,7 +3,7 @@
   --ink: #35203b;
   --dim: #6d5872;
   --b: #2857b8;
-  --bh: 214px;
+  --bh: 268px;
   --sun: #ffd27a;
   --page: #f5ecf3;
   --soft: #f6f0f6;
@@ -26,27 +26,58 @@ legend { padding: 0; }
 [hidden] { display: none !important; }
 
 /* Απόγευμα: εδώ συμπληρώνεις */
-.day { position: relative; padding: 34px 18px var(--bh); background: linear-gradient(#f2958f, #fbd3b0); text-align: center; overflow: hidden; }
-.intro { position: relative; z-index: 1; max-width: 640px; margin: auto; }
-h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
-.intro p { margin-top: 12px; font-size: 18px; line-height: 1.4; text-wrap: balance; }
-.hill { position: absolute; inset: auto 0 0; width: 100%; height: calc(var(--bh) * 0.86); }
+.day { position: relative; padding: 18px 20px calc(var(--bh) + 76px); background: linear-gradient(#f0857f, #fbc6a4); overflow: hidden; }
+.intro { position: relative; z-index: 1; max-width: 1308px; margin: auto; }
+.brand { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+h1 { margin-top: 18px; font-size: clamp(33px, 8.8vw, 60px); line-height: 1.04; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
+h1 span { display: block; font-weight: 500; }
+.hill { position: absolute; inset: auto 0 0; width: 100%; height: calc(var(--bh) * 0.8 + 40px); }
 
-#houses { position: relative; margin-top: calc(var(--bh) * -1); scroll-margin-top: 8px; }
-#street { display: flex; justify-content: safe center; gap: 8px; padding: 0 12px 10px; overflow-x: auto; scrollbar-width: none; }
-#cards { padding: 0 16px; }
-.house { flex: 1 0 40%; max-width: 48%; display: grid; align-content: start; justify-items: center; padding: 0; border: 0; background: none; border-radius: 12px; }
-.house img { display: block; width: auto; height: var(--bh); max-width: none; }
-.sign { z-index: 1; min-width: 124px; margin-top: 12px; padding: 9px 16px; border-radius: 14px; background: #fff; color: var(--ink); font-size: 18px; font-weight: 800; line-height: 1.25; box-shadow: var(--lift); }
-.sign small { display: block; font-size: 14px; font-weight: 600; opacity: 0.85; white-space: nowrap; }
-.house.active .sign { background: var(--c); color: #fff; }
+#houses { position: relative; margin-top: calc((var(--bh) + 66px) * -1); scroll-margin-top: 8px; }
+#cards { padding: 0 14px; }
+/* Μένει πάνω όσο κατεβαίνεις τη φόρμα, για να βλέπεις τα ποσά να αλλάζουν */
+#tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; padding: 8px 14px 10px; backdrop-filter: blur(18px); overflow-x: auto; scrollbar-width: none; }
+#tabs button { flex: 1 0 118px; min-height: 58px; padding: 7px 14px 8px; border: 0; border-radius: 14px; background: #fbdcd3; box-shadow: 0 6px 16px -8px rgb(53 32 59 / 0.35); font-size: 14px; font-weight: 600; line-height: 1.15; text-align: left; }
+#tabs b { display: block; font-size: 23px; font-weight: 800; letter-spacing: -0.035em; }
+#tabs .active { background: #fff; box-shadow: inset 0 -4px var(--c), 0 6px 16px -8px rgb(53 32 59 / 0.35); }
+#tabs .ahead b::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 8px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--sun); vertical-align: 3px; }
+#tabs .plus { flex: 0 0 52px; padding: 0; font-size: 28px; font-weight: 500; text-align: center; }
 
-.entry { display: none; gap: 20px; align-content: start; margin-top: 4px; padding: 22px 18px; border-radius: 22px; background: #fff; box-shadow: var(--lift); }
-.entry.active { display: grid; }
+/* Η πολυκατοικία με τα ποσά πάνω της */
+.house { display: none; container-type: inline-size; }
+.house.active { display: block; }
+.stage { display: block; width: 100%; height: var(--bh); overflow: visible; }
+.stage path { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.stage circle { fill: var(--sun); stroke: var(--ink); stroke-width: 2.5; }
+.stage text { fill: var(--ink); font-size: 37px; font-weight: 600; }
+.stage .much { font-size: 68px; font-weight: 800; letter-spacing: -0.04em; }
+.stage .ask .much { font-size: 60px; font-weight: 500; opacity: 0.72; }
+.stage .new .much { animation: pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); transform-box: fill-box; transform-origin: left center; }
+@keyframes pop { from { transform: scale(0.6); } }
+
+.entry { display: none; border-radius: 22px; background: #fff; box-shadow: var(--lift); }
+.entry.active { display: block; }
+.head { display: none; }
+.form { display: grid; gap: 22px; padding: 20px 18px 22px; }
+.have { min-height: 52px; padding: 6px 16px; border: 0; border-radius: 14px; background: var(--soft); text-align: left; }
+.have u { font-weight: 700; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.have:hover { background: #ecdfec; }
+.paste { padding: 16px; border-radius: 16px; background: var(--soft); }
+.paste div { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; }
+.paste .primary { width: auto; flex: 1 1 auto; min-height: 50px; }
 .entry h3 { font-size: 20px; font-weight: 800; line-height: 1.2; }
 .label { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 600; line-height: 1.3; }
 .label i { font-style: normal; font-weight: 400; color: var(--dim); }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+/* Ναι ή όχι, δίπλα σε αριθμό: ίδιο ύψος με το πεδίο */
+.tick { position: relative; }
+.tick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tick span { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: center; min-height: 54px; padding: 6px 12px; border-radius: 14px; background: var(--soft); font-size: 15px; font-weight: 600; line-height: 1.2; }
+.tick span::before { content: ''; width: 20px; height: 20px; border: 2px solid #a893aa; border-radius: 6px; background: #fff; }
+.tick:hover span { background: #ecdfec; }
+.tick input:checked + span { background: var(--c); color: #fff; }
+.tick input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tick input:checked + span::before { border-color: #fff; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2335203b' stroke-width='2.4'%3E%3Cpath d='m3 7.500 2.700 2.700L11 4.500'/%3E%3C/svg%3E"); }
 .entry input[inputmode], .entry textarea { width: 100%; height: 54px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; font-size: 19px; font-weight: 600; }
 .entry textarea { display: block; height: 58px; padding: 15px 16px; resize: none; font-size: 17px; font-weight: 400; }
 .entry input[aria-invalid] { border-color: #c0263a; background: #fdf1f2; }
@@ -65,10 +96,6 @@ h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; lett
 .chips label:hover span { background: #ecdfec; }
 .chips input:checked + span { background: var(--c); color: #fff; }
 .chips input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
-.ticks span { grid-template-columns: auto 1fr; gap: 9px; text-align: left; }
-.ticks span::before { content: ''; width: 18px; height: 18px; border: 2px solid #a893aa; border-radius: 6px; background: #fff; }
-.ticks input:checked + span::before { border-color: #fff; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%2335203b' stroke-width='2.4'%3E%3Cpath d='m3 7.500 2.700 2.700L11 4.500'/%3E%3C/svg%3E"); }
-
 /* Η κλίμακα της ενεργειακής ετικέτας */
 .scale { flex-wrap: nowrap; gap: 4px; }
 .scale label { flex: 1; }
@@ -79,7 +106,8 @@ h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; lett
 
 .primary, #go button { width: 100%; min-height: 56px; padding: 8px 20px; border: 0; border-radius: 16px; background: var(--c); color: #fff; font-size: 18px; font-weight: 600; }
 .primary:hover, #compare:hover { filter: brightness(1.12); }
-#go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 16px 16px 0; }
+#ahead { min-height: 26px; padding: 14px 16px 0; font-size: 17px; font-weight: 700; text-align: center; }
+#go { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 12px 16px 0; }
 #go #add { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 #go #add:hover { background: #fff; }
 #go #compare { display: none; background: var(--ink); }
@@ -159,25 +187,44 @@ h1 { font-size: clamp(36px, 9.4vw, 60px); line-height: 1; font-weight: 800; lett
 footer { max-width: 62ch; margin: auto; padding: 36px 18px 48px; font-size: 14px; color: var(--dim); text-align: center; text-wrap: pretty; }
 
 @media (min-width: 820px) {
-  :root { --bh: 320px; }
-  .day { padding-top: 44px; }
+  :root { --bh: clamp(300px, 41dvh, 470px); }
+  .day { padding: 24px 28px var(--bh); }
+  .brand { font-size: 22px; }
+  h1 { margin: 12px 0 26px; font-size: clamp(38px, 4vw, 66px); text-align: center; }
+  h1 span { display: inline; }
+  #tabs { display: none; }
   /* Πολυκατοικία και κάρτα στην ίδια στήλη */
-  #houses { display: grid; grid-template-columns: repeat(var(--n), minmax(330px, 490px)); justify-content: safe center; gap: 0 28px; padding: 0 28px 40px; overflow-x: auto; }
+  #houses { display: grid; grid-template-columns: repeat(var(--n), minmax(340px, 640px)); justify-content: safe center; gap: 0 28px; margin-top: calc(var(--bh) * -1); padding: 0 28px 4px; }
+  #houses.many { overflow-x: auto; }
   #street, #cards { display: contents; }
-  .house { grid-area: 1 / var(--i); max-width: none; cursor: default; }
-  .house .sign, .house.active .sign { background: var(--c); color: #fff; }
-  .entry, .entry.active { grid-area: 2 / var(--i); display: grid; align-self: start; margin-top: 14px; padding: 28px; }
+  .house, .house.active { display: block; grid-area: 1 / var(--i); }
+  .entry, .entry.active { display: block; grid-area: 2 / var(--i); align-self: start; margin: -8px 0 40px; }
+  .head { position: sticky; top: 0; z-index: 4; display: flex; justify-content: space-between; align-items: center; min-height: 88px; padding: 12px 24px 12px 28px; border-radius: 22px 22px 0 0; background: var(--c); color: #fff; }
+  .head h2 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .sum { text-align: right; line-height: 1.1; font-size: 15px; font-weight: 600; }
+  .sum b { display: block; font-size: 42px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; white-space: nowrap; }
+  .sum.ahead b { color: var(--sun); }
+  .form { gap: 24px; padding: 24px 28px 28px; }
+  .where { grid-template-columns: 1fr 1fr; gap: 12px; }
   .entry .narrow { display: none; }
-  #go { padding-top: 0; }
+  #ahead { display: none; }
   #go button { width: 340px; }
   #go #compare { display: block; }
   .ask { max-width: 1240px; }
+  .many .form { padding-inline: 20px; }
+}
+/* Στενές στήλες: μεγαλύτερα γράμματα πάνω στο κτίριο, για να διαβάζονται */
+@container (max-width: 430px) {
+  .stage text { font-size: 41px; }
+  .stage .much { font-size: 72px; }
+  .stage .ask .much { font-size: 62px; }
 }
 @media (min-width: 1600px) and (min-height: 1000px) {
-  :root { --bh: 420px; }
-  h1 { font-size: 72px; }
-  .intro p { font-size: 20px; }
   #night img { max-width: 330px; }
   .cols, #rows li { max-width: calc(var(--n) * 400px); }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (min-width: 2200px) and (min-height: 1100px) {
+  #houses { grid-template-columns: repeat(var(--n), minmax(340px, 760px)); }
+  .intro { max-width: 1548px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

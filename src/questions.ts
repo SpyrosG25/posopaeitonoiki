@@ -13,6 +13,7 @@ export function questions(h: House): string[] {
     if (h.heating === 'gas' && h.autonomy !== 'central') list.push('Ο μετρητής αερίου είναι δικός μου ή κοινός;')
     if (h.building === 'pre1980') list.push('Έχουν αλλάξει κουφώματα ή έχει μπει μόνωση;')
   }
+  if (h.water === 'unknown') list.push('Με τι ζεσταίνεται το νερό; Υπάρχει ηλιακός;')
   list.push(h.building.startsWith('class')
     ? 'Μπορώ να δω το ενεργειακό πιστοποιητικό (ΠΕΑ), όχι μόνο την κλάση της αγγελίας;'
     : 'Ποια είναι η ενεργειακή κλάση στο πιστοποιητικό (ΠΕΑ);')

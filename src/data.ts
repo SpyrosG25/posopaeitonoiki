@@ -40,8 +40,18 @@ export type Building = keyof typeof BUILDING
 /** Τελευταίος όροφος ή πάνω από πιλοτή. Δική μας παραδοχή. */
 export const EXPOSED_FACTOR = 1.15
 
-/** € τον χρόνο για ζεστό νερό, αν ζεσταίνεται με ρεύμα. Πηγές: Selectra, 4green. */
-export const HOT_WATER: { electric: Range; solar: Range } = {
-  electric: [153, 440],
-  solar: [61, 132],
-}
+/**
+ * € τον χρόνο για ζεστό νερό.
+ * Ρεύμα και ηλιακός: Selectra, 4green. Τα υπόλοιπα είναι δικός μας υπολογισμός: ίδια ζήτηση
+ * (680–1.010 kWh) με τις τιμές του HEATING. Στην αντλία +25%, γιατί αποδίδει λιγότερο στο ζεστό νερό.
+ */
+export const HOT_WATER = {
+  electric: { label: 'Ηλεκτρικός θερμοσίφωνας', cost: [153, 440] },
+  solar: { label: 'Ηλιακός', cost: [61, 132] },
+  gas: { label: 'Φυσικό αέριο', cost: [58, 136] },
+  heatPump: { label: 'Αντλία θερμότητας', cost: [60, 171] },
+  oil: { label: 'Λέβητας πετρελαίου', cost: [109, 210] },
+  // Το πιο συνηθισμένο είναι ο ηλεκτρικός.
+  unknown: { label: 'Δεν ξέρω', cost: [153, 440] },
+} as const satisfies Record<string, { label: string; cost: Range }>
+export type Water = keyof typeof HOT_WATER
