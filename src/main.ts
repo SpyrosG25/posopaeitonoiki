@@ -6,6 +6,7 @@ import { BUILDING, HEATING, PRICES_AS_OF, REGION } from './data'
 import type { Building, Heating, Region } from './data'
 import { escapeHtml, euro, parseNumber } from './format'
 import { readListing } from './listing'
+import { count } from './count'
 import { landlordMessage } from './message'
 import { questions } from './questions'
 import { rank, targets } from './rank'
@@ -325,6 +326,7 @@ function next(first: Side) {
     return input.focus()
   }
   state.done = true
+  count('result')
   render()
   $('result').scrollIntoView({ block: 'start', behavior: motion() })
   $('result').focus({ preventScroll: true })
@@ -385,6 +387,7 @@ document.addEventListener('click', (ev) => {
       return $('houses').scrollIntoView({ block: 'start', behavior: motion() })
     }
     case 'message':
+      count('message')
       $('letter-title').textContent = `Μήνυμα για το σπίτι ${LETTER[s]}`
       $<HTMLTextAreaElement>('letter-text').value = landlordMessage(e.house, offers.get(s) ?? null)
       return $<HTMLDialogElement>('letter').showModal()
@@ -439,6 +442,7 @@ $('copy').addEventListener('click', () => copy($('copy'), shareText))
 $('letter-copy').addEventListener('click', () => copy($('letter-copy'), $<HTMLTextAreaElement>('letter-text').value))
 $('letter').addEventListener('click', (ev) => { if (ev.target === $('letter')) $<HTMLDialogElement>('letter').close() })
 $('share').addEventListener('click', async () => {
+  count('share')
   const url = `${location.origin}${location.pathname}#${encode(complete())}`
   // Στο κινητό ανοίγει το μενού κοινοποίησης, στον υπολογιστή αντιγράφεται ο σύνδεσμος.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -452,4 +456,7 @@ addEventListener('hashchange', () => location.reload())
 $('as-of').textContent = PRICES_AS_OF
 $('borrowed').hidden = !borrowed
 build()
-if (borrowed) $('result').scrollIntoView({ block: 'start' })
+if (borrowed) {
+  count('opened-shared')
+  $('result').scrollIntoView({ block: 'start' })
+}
