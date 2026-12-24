@@ -138,7 +138,7 @@ h1 span { display: block; font-weight: 500; }
 .verdict p { margin-top: 14px; font-size: 17px; text-wrap: pretty; }
 #fill-charges { min-height: 50px; margin-top: 18px; padding: 8px 22px; border: 0; border-radius: 14px; background: var(--sun); color: var(--ink); font-weight: 800; }
 .night .hill { height: 70%; max-height: 260px; }
-.cols, #rows li { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 330px); margin-inline: auto; }
+.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 330px); margin-inline: auto; }
 #night { position: relative; z-index: 1; padding: 0 10px; }
 #night img { display: block; width: 100%; max-width: 250px; height: auto; margin: auto; }
 
@@ -152,19 +152,25 @@ h1 span { display: block; font-weight: 500; }
 #deal h3 { font-size: 17px; font-weight: 800; }
 #deal li { margin-top: 6px; line-height: 1.45; text-wrap: balance; }
 #deal b { color: var(--sun); font-weight: 800; white-space: nowrap; }
-#rows { margin-top: 24px; font-variant-numeric: tabular-nums; }
-#rows li { gap: 0 14px; padding: 10px 0; }
-.duo #rows li { gap: 0 4px; max-width: 760px; }
+#rows { max-width: 820px; margin: 28px auto 0; border-radius: 18px; background: #4a3252; overflow-x: auto; }
+#rows table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#rows th, #rows td { padding: 13px 18px; text-align: right; vertical-align: top; font-size: 18px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+#rows tr > :first-child { position: sticky; left: 0; background: #4a3252; text-align: left; font-weight: 400; }
+#rows thead th { color: var(--bar); font-weight: 800; }
+#rows tbody tr { border-top: 1px solid #ffffff1f; }
+#rows small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: #d8c5da; }
+#rows tbody tr:last-child { border-top: 2px solid #ffffff66; }
+#rows tbody tr:last-child td { font-size: 22px; font-weight: 800; }
+#rows tbody tr:last-child th { font-weight: 800; }
+@media (max-width: 819px) {
+  #rows th, #rows td { padding: 12px 9px; font-size: 16px; }
+  #rows tr > :first-child { padding-left: 14px; font-size: 15px; white-space: normal; }
+  #rows tr > :last-child { padding-right: 14px; }
+  #rows td:not(:first-child) { white-space: normal; min-width: 76px; }
+  #rows small { font-size: 13px; }
+  #rows tbody tr:last-child td { font-size: 18px; }
+}
 .duo .cols { max-width: 760px; }
-#rows h3 { grid-column: 1 / -1; font-size: 15px; font-weight: 400; color: #d8c5da; text-align: center; }
-.half { display: grid; gap: 5px; justify-items: center; }
-.half span { font-weight: 600; font-size: min(16px, calc(88vw / var(--n) / 5)); }
-.duo .half { justify-items: end; }
-.duo .half + .half { justify-items: start; }
-.half i { display: block; height: 14px; min-width: 2px; border-radius: 5px; background: var(--bar); }
-.duo .half i { border-radius: 5px 0 0 5px; }
-.duo .half + .half i { border-radius: 0 5px 5px 0; }
-.duo .half i.unknown, .half i.unknown { background: repeating-linear-gradient(120deg, #d8c5da 0 4px, transparent 4px 9px); }
 #copy { display: block; margin: 18px auto 0; }
 /* Τι μπορείς να κάνεις μετά */
 #actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 980px; margin: 28px auto 0; }
@@ -232,7 +238,7 @@ footer { max-width: 62ch; margin: auto; padding: 36px 18px 48px; font-size: 14px
 }
 @media (min-width: 1600px) and (min-height: 1000px) {
   #night img { max-width: 330px; }
-  .cols, #rows li { max-width: calc(var(--n) * 400px); }
+  .cols { max-width: calc(var(--n) * 400px); }
 }
 @media (min-width: 2200px) and (min-height: 1100px) {
   #houses { grid-template-columns: repeat(var(--n), minmax(340px, 760px)); }

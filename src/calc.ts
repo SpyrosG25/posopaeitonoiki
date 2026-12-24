@@ -1,4 +1,4 @@
-import { BUILDING, DEFAULT_PEOPLE, EXPOSED_FACTOR, GAS_FIXED, HEATING, HOT_WATER, TANK_LOSS, WATER_PER_PERSON } from './data'
+import { BUILDING, COOLING, DEFAULT_PEOPLE, ELECTRICITY, EXPOSED_FACTOR, GAS_FIXED, HEATING, HOT_WATER, TANK_LOSS, WATER_PER_PERSON } from './data'
 import type { Building, Heating, Water } from './data'
 import { PLACES } from './places'
 import type { Place } from './places'
@@ -18,6 +18,8 @@ export interface House {
   heatingInCharges: boolean
   /** Τελευταίος όροφος ή πάνω από πιλοτή */
   exposed: boolean
+  /** Θα ανάβει κλιματιστικό το καλοκαίρι. null = δεν απαντήθηκε, υποθέτουμε ναι */
+  cooling: boolean | null
   water: Water
   /** Πόσοι θα μένουν. null = δεν ξέρουμε */
   people: number | null
@@ -26,7 +28,7 @@ export interface House {
 
 export const emptyHouse = (): House => ({
   rent: null, area: null, heating: 'unknown', building: 'unknown', charges: null, heatingBill: null,
-  heatingInCharges: false, exposed: false, water: 'unknown', people: null, autonomy: null,
+  heatingInCharges: false, exposed: false, cooling: null, water: 'unknown', people: null, autonomy: null,
 })
 
 /** Εκτίμηση: χαμηλή, μεσαία, υψηλή. */
@@ -40,6 +42,7 @@ export interface YearlyCost {
   /** null = άγνωστα. Τότε δεν περιλαμβάνονται στο total. */
   charges: number | null
   heating: Estimate
+  cooling: Estimate
   hotWater: Estimate
   total: Estimate
   /** Έως πόσο φτάνει ένας μήνας του χειμώνα, €. null αν η θέρμανση είναι μέσα στα κοινόχρηστα. */
@@ -57,11 +60,16 @@ export function yearlyCost(h: House, place: Place): YearlyCost {
 
   const need = BUILDING[h.building].need
   const price = HEATING[h.heating].cost
-  const scale = (h.area ?? 0) * PLACES[place].factor * (h.exposed && !classKnown(h) ? EXPOSED_FACTOR : 1)
+  // Μεγαλύτερο σπίτι ή χειρότερος όροφος: περισσότερη ζέστη τον χειμώνα, περισσότερη δροσιά το καλοκαίρι.
+  const size = (h.area ?? 0) * (h.exposed && !classKnown(h) ? EXPOSED_FACTOR : 1)
+  const scale = size * PLACES[place].factor
   const heating = h.heatingInCharges
     ? estimate(0, 0)
     : h.heatingBill !== null ? estimate(h.heatingBill, h.heatingBill)
     : estimate(need[0] * price[0] * scale, need[1] * price[1] * scale)
+
+  const hot = h.cooling === false ? 0 : size * PLACES[place].coolingFactor
+  const cooling = estimate(COOLING[0] * ELECTRICITY[0] * hot, COOLING[1] * ELECTRICITY[1] * hot)
 
   const water = HOT_WATER[h.water]
   const needed = (i: 0 | 1) => (h.people ?? DEFAULT_PEOPLE) * WATER_PER_PERSON[i] + (water.tank ? TANK_LOSS[i] : 0)
@@ -72,9 +80,9 @@ export function yearlyCost(h: House, place: Place): YearlyCost {
   const payer = ownGas ? heating : h.water === 'gas' && h.heating !== 'gas' ? hotWater : null
   if (payer) { payer.low += GAS_FIXED[0]; payer.high += GAS_FIXED[1]; payer.mid = (payer.low + payer.high) / 2 }
   const fixed = rent + (charges ?? 0)
-  const add = (k: keyof Estimate) => fixed + heating[k] + hotWater[k]
+  const add = (k: keyof Estimate) => fixed + heating[k] + cooling[k] + hotWater[k]
 
   const winterMonth = h.heatingInCharges ? null : (fixed + hotWater.high) / 12 + heating.high / PLACES[place].months
 
-  return { rent, charges, heating, hotWater, winterMonth, total: { low: add('low'), mid: add('mid'), high: add('high') } }
+  return { rent, charges, heating, cooling, hotWater, winterMonth, total: { low: add('low'), mid: add('mid'), high: add('high') } }
 }

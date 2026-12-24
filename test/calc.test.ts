@@ -5,7 +5,7 @@ import { BUILDING, HEATING, HOT_WATER } from '../src/data'
 import type { Building, Heating, Water } from '../src/data'
 import { PLACES } from '../src/places'
 import type { Place } from '../src/places'
-import { parseNumber } from '../src/format'
+import { parseNumber, roundTogether } from '../src/format'
 import { rank, targets } from '../src/rank'
 
 const house = (h: Partial<House>): House => ({ ...emptyHouse(), ...h })
@@ -28,9 +28,9 @@ describe('κόστος', () => {
   it('συμφωνεί με υπολογισμό στο χέρι', () => {
     const c = yearlyCost(house({ rent: 750, area: 80, heating: 'oil', building: 'pre1980', charges: 40 }), 'athens')
     // ζεστό νερό: 2 άτομα × 300 kWh + 180 του μπόιλερ = 780 kWh × 0,193
-    expect(c.total.low).toBeCloseTo(9000 + 480 + 55 * 80 * 0.135 + 780 * 0.193)
+    expect(c.total.low).toBeCloseTo(9000 + 480 + 55 * 80 * 0.135 + 6 * 80 * 0.193 + 780 * 0.193)
     // 2 × 420 + 350 = 1.190 kWh × 0,375
-    expect(c.total.high).toBeCloseTo(9000 + 480 + 80 * 80 * 0.187 + 1190 * 0.375)
+    expect(c.total.high).toBeCloseTo(9000 + 480 + 80 * 80 * 0.187 + 11 * 80 * 0.375 + 1190 * 0.375)
   })
 
   it('ο ηλιακός μειώνει το κόστος', () => {
@@ -61,7 +61,7 @@ describe('κατάταξη', () => {
   it('δεν βγάζει φτηνότερο αν του λείπουν τα κοινόχρηστα', () => {
     const r = judge(house({ ...base, area: 45, rent: 550, charges: 25 }), house({ ...base, rent: 555, water: 'solar' }))
     expect(r).toMatchObject({ winner: null, missingCharges: 1 })
-    expect(r.title[1]).toMatch(/^35/)
+    expect(r.title[1]).toMatch(/^34/)
   })
 
   it('βγάζει φτηνότερο αν το άλλο χάνει ακόμα και με μηδενικά κοινόχρηστα', () => {
@@ -93,6 +93,38 @@ describe('κατάταξη', () => {
     const r = judge(...rents.map((rent) => house({ ...base, rent, charges: 20 })))
     expect(r.order).toEqual([1, 3, 0, 2])
     expect(r.winner).toBe(1)
+  })
+})
+
+describe('ψύξη', () => {
+  const cooling = (x: Partial<House>, place: Place = 'athens') => yearlyCost(house({ rent: 600, area: 80, ...x }), place).cooling.mid
+
+  it('δεν εξαρτάται από τη θέρμανση', () => {
+    const all = (Object.keys(HEATING) as Heating[]).map((heating) => cooling({ heating }))
+    expect(new Set(all).size).toBe(1)
+  })
+  it('διπλάσιο σπίτι, διπλάσια θέρμανση και ψύξη', () => {
+    const of = (area: number) => yearlyCost(house({ rent: 600, area, heating: 'oil' }), 'athens')
+    expect(of(100).cooling.mid).toBeCloseTo(of(50).cooling.mid * 2)
+    expect(of(100).heating.mid).toBeCloseTo(of(50).heating.mid * 2)
+  })
+  it('μηδέν όταν δεν θα ανάβει, και όσο το ναι όταν δεν έχει απαντηθεί', () => {
+    expect(cooling({ cooling: false })).toBe(0)
+    expect(cooling({ cooling: null })).toBe(cooling({ cooling: true }))
+  })
+  it('ακριβότερη όπου κάνει περισσότερη ζέστη', () => {
+    expect(cooling({}, 'florina')).toBeLessThan(cooling({}, 'thessaloniki'))
+    expect(cooling({}, 'thessaloniki')).toBeLessThan(cooling({}, 'athens'))
+  })
+})
+
+describe('στρογγύλεμα', () => {
+  it('τα ποσά βγάζουν πάντα το σύνολο', () => {
+    for (const list of [[450, 10, 12.24, 7.5, 15.9], [0.4, 0.4, 0.4], [600, 50.5, 75.6, 0, 24.8]]) {
+      const r = roundTogether(list)
+      expect(r.reduce((a, b) => a + b, 0)).toBe(Math.round(list.reduce((a, b) => a + b, 0)))
+      r.forEach((n, i) => expect(Math.abs(n - list[i])).toBeLessThan(1))
+    }
   })
 })
 

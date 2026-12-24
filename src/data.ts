@@ -62,6 +62,12 @@ export type Building = keyof typeof BUILDING
  */
 export const EXPOSED_FACTOR = 1.2
 
+/**
+ * kWh ρεύματος ανά τ.μ. για ψύξη όλο το καλοκαίρι στην Αθήνα. Πάντα με κλιματιστικό, ό,τι θέρμανση κι αν υπάρχει.
+ * Το μέσο ελληνικό σπίτι καίει 465 kWh (Odyssee-Mure 2023) έως ~860 kWh (19,2% του ρεύματος, Eurostat 2024).
+ */
+export const COOLING: Range = [6, 11]
+
 /** kWh ζεστού νερού ανά άτομο τον χρόνο. Μέτρηση σε ελληνικές πολυκατοικίες: 0,83 την ημέρα. */
 export const WATER_PER_PERSON: Range = [300, 420]
 /** Όταν δεν ξέρουμε πόσοι θα μείνουν. */

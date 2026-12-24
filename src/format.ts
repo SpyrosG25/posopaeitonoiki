@@ -8,3 +8,11 @@ export function parseNumber(text: string): number | null {
 }
 
 export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** Στρογγυλεύει ποσά ώστε να βγάζουν ακριβώς το στρογγυλό τους άθροισμα. */
+export function roundTogether(amounts: readonly number[]): number[] {
+  const whole = amounts.map(Math.floor)
+  let left = Math.round(amounts.reduce((a, b) => a + b, 0)) - whole.reduce((a, b) => a + b, 0)
+  for (const i of amounts.map((_, i) => i).sort((a, b) => (amounts[b] % 1) - (amounts[a] % 1))) if (left-- > 0) whole[i]++
+  return whole
+}

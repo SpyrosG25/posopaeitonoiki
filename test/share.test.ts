@@ -9,7 +9,7 @@ const house = (h: Partial<House>): House => ({ ...emptyHouse(), ...h })
 describe('σύνδεσμος σύγκρισης', () => {
   it('ανοίγει ακριβώς όπως στάλθηκε', () => {
     const list = [
-      { place: 'larisa', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', water: 'gas', people: 4 }) },
+      { place: 'larisa', house: house({ rent: 612.5, area: 84, heating: 'oil', building: 'classZ', charges: 0, heatingBill: 740, autonomy: 'central', water: 'gas', people: 4, cooling: false }) },
       { place: 'athens', house: house({ rent: 650, area: 70, exposed: true, heatingInCharges: true }) },
     ] as const
     expect(decode(`#${encode(list)}`, 6)).toEqual(list)

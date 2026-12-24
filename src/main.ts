@@ -1,10 +1,10 @@
 import '@fontsource-variable/commissioner/wght.css'
 import './style.css'
 import { classKnown, emptyHouse, isComplete, yearlyCost } from './calc'
-import type { Estimate, House, YearlyCost } from './calc'
+import type { House, YearlyCost } from './calc'
 import { BUILDING, HEATING, HOT_WATER, PRICES_AS_OF } from './data'
 import type { Building, Heating, Water } from './data'
-import { escapeHtml, euro, parseNumber } from './format'
+import { escapeHtml, euro, parseNumber, roundTogether } from './format'
 import { readListing } from './listing'
 import { count } from './count'
 import { landlordMessage } from './message'
@@ -22,7 +22,7 @@ const LETTER = [...'ΑΒΓΔΕΖ']
 const MAX = LETTER.length
 
 /** Πεδία που μπορεί να βρει η αγγελία ή να συμπληρώσει ο χρήστης. */
-type Field = 'rent' | 'area' | 'heating' | 'building' | 'charges' | 'heatingBill' | 'heatingInCharges' | 'exposed' | 'water' | 'people'
+type Field = 'rent' | 'area' | 'heating' | 'building' | 'charges' | 'heatingBill' | 'heatingInCharges' | 'exposed' | 'cooling' | 'water' | 'people'
 const FIELDS: Field[] = ['rent', 'area', 'heating', 'building', 'charges', 'heatingBill', 'heatingInCharges', 'exposed', 'water']
 
 interface Entry {
@@ -50,6 +50,7 @@ function another(): Entry {
   const last = state.entries.at(-1)
   const e = newEntry(last?.place)
   e.house.people = last?.house.people ?? null
+  e.house.cooling = last?.house.cooling ?? null
   return e
 }
 const newState = (place?: Place): State => ({ tab: 0, done: false, entries: [newEntry(place), newEntry(place)] })
@@ -124,6 +125,7 @@ function summary(h: House, f: Field): string {
     case 'heatingInCharges': return 'θέρμανση στα κοινόχρηστα'
     case 'exposed': return 'τελευταίος όροφος ή πιλοτή'
     case 'people': return `${h.people} άτομα`
+    case 'cooling': return h.cooling ? 'ψύξη το καλοκαίρι' : 'χωρίς ψύξη'
     case 'water': return `ζεστό νερό: ${HOT_WATER[h.water].label.toLowerCase()}`
   }
 }
@@ -133,7 +135,7 @@ const EXPOSED_LABEL = 'Τελευταίος όροφος ή πάνω από πι
 const numberInput = (s: Side, f: Field, label: string, hint: string) =>
   `<div><label class="label" for="${f}${s}">${label} <i>${hint}</i></label><input id="${f}${s}" data-side="${s}" data-field="${f}" inputmode="decimal" autocomplete="off"><p class="check" id="check-${f}${s}" role="status"></p></div>`
 
-const chip = (s: Side, f: 'heating' | 'building' | 'water' | 'people', value: string, label: string) =>
+const chip = (s: Side, f: 'heating' | 'building' | 'water' | 'people' | 'cooling', value: string, label: string) =>
   `<label class="${value}"><input type="radio" name="${f}${s}" value="${value}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
 
 function fieldHtml(s: Side, f: Field): string {
@@ -157,6 +159,9 @@ function fieldHtml(s: Side, f: Field): string {
     case 'water':
       return `<fieldset><legend class="label">Ζεστό νερό</legend><div class="chips">${
         Object.entries(HOT_WATER).map(([k, v]) => chip(s, 'water', k, v.label)).join('')}</div></fieldset>`
+    case 'cooling':
+      return `<fieldset><legend class="label">Κλιματιστικό το καλοκαίρι <i>για δροσιά, ό,τι θέρμανση κι αν έχει</i></legend><div class="chips yesno">${
+        chip(s, 'cooling', 'yes', 'Θα το ανάβω')}${chip(s, 'cooling', 'no', 'Όχι')}</div></fieldset>`
     case 'people':
       return `<fieldset><legend class="label">Πόσοι θα μένετε; <i>για το ζεστό νερό</i></legend><div class="chips scale people">${
         [1, 2, 3, 4, 5].map((n) => chip(s, 'people', String(n), n === 5 ? '5+' : String(n))).join('')}</div></fieldset>`
@@ -187,14 +192,14 @@ function pair(s: Side, ask: Field[], ...fields: Field[]): string {
 
 /* ---------- πολυκατοικία με τα ποσά πάνω της ---------- */
 
-type Part = 'rent' | 'charges' | 'heating' | 'water'
+type Part = 'rent' | 'charges' | 'heating' | 'cooling' | 'water'
 /** Σε ποιο σημείο κάθε κτιρίου δείχνει το ποσό: x, y και ύψος της ετικέτας. */
 const SPOTS: Record<Part, readonly [x: number, y: number, label: number]>[] = [
-  { water: [545, 262, 236], heating: [618, 440, 402], rent: [614, 625, 568], charges: [505, 800, 734] },
-  { water: [584, 150, 150], heating: [633, 303, 335], rent: [622, 467, 520], charges: [507, 783, 705] },
-  { water: [490, 345, 262], heating: [597, 530, 424], rent: [597, 625, 586], charges: [488, 810, 748] },
+  { water: [545, 262, 190], cooling: [571, 362, 332], heating: [618, 440, 474], rent: [614, 625, 616], charges: [505, 800, 758] },
+  { water: [584, 150, 112], cooling: [633, 303, 266], heating: [622, 467, 420], rent: [614, 600, 574], charges: [507, 783, 728] },
+  { water: [490, 345, 200], cooling: [553, 455, 339], heating: [597, 530, 478], rent: [597, 625, 617], charges: [488, 810, 756] },
 ]
-const PARTS: [Part, string][] = [['water', 'ζεστό νερό'], ['heating', 'θέρμανση'], ['rent', 'ενοίκιο'], ['charges', 'κοινόχρηστα']]
+const PARTS: [Part, string][] = [['water', 'ζεστό νερό'], ['cooling', 'ψύξη'], ['heating', 'θέρμανση'], ['rent', 'ενοίκιο'], ['charges', 'κοινόχρηστα']]
 
 /** Όσα ξέρουμε ως τώρα, σε € τον μήνα. null = δεν έχει απαντηθεί. */
 function known(e: Entry): Record<Part, number | null> {
@@ -205,6 +210,7 @@ function known(e: Entry): Record<Part, number | null> {
     rent: h.rent || null,
     charges: h.charges,
     heating: h.heatingInCharges || h.heatingBill !== null || (h.area && said('heating')) ? c.heating.mid / 12 : null,
+    cooling: h.area && (h.cooling !== null || state.done) ? c.cooling.mid / 12 : null,
     water: said('water') && !untouched(e) ? c.hotWater.mid / 12 : null,
   }
 }
@@ -230,10 +236,11 @@ function renderAmounts() {
   const ahead = fair && totals[1] - totals[0] >= 5 ? started.find((s) => sum(all[s]) === totals[0]) : undefined
 
   for (const s of sides()) {
-    for (const [p] of PARTS) {
+    const shown = roundTogether(PARTS.map(([p]) => all[s][p] ?? 0))
+    for (const [i, [p]] of PARTS.entries()) {
       const g = $(`${p}-at${s}`)
       const n = all[s][p]
-      const text = n === null ? 'πόσο;' : p === 'heating' && state.entries[s].house.heatingInCharges ? 'μέσα' : euro(n)
+      const text = n === null ? 'πόσο;' : p === 'heating' && state.entries[s].house.heatingInCharges ? 'μέσα' : euro(shown[i])
       const el = g.querySelector('.much')!
       if (el.textContent !== text) {
         // Στο πρώτο γέμισμα δεν κινείται τίποτα, μόνο όταν αλλάζει κάτι από τον χρήστη.
@@ -298,6 +305,7 @@ function renderEntry(s: Side) {
     ${ask.includes('heating') ? fieldHtml(s, 'heating') : ''}
     ${ask.includes('building') ? fieldHtml(s, 'building') : ''}
     ${pair(s, ask, 'heatingBill', 'exposed')}
+    ${fieldHtml(s, 'cooling')}
     ${ask.includes('water') ? fieldHtml(s, 'water') : ''}
     ${fieldHtml(s, 'people')}
     ${following > 0
@@ -326,6 +334,9 @@ function renderEntry(s: Side) {
 }
 
 function checkPeople(s: Side) {
+  const { cooling } = state.entries[s].house
+  const cool = cooling === null ? null : document.querySelector<HTMLInputElement>(`input[name="cooling${s}"][value="${cooling ? 'yes' : 'no'}"]`)
+  if (cool) cool.checked = true
   const input = document.querySelector<HTMLInputElement>(`input[name="people${s}"][value="${state.entries[s].house.people}"]`)
   if (input) input.checked = true
 }
@@ -350,6 +361,7 @@ function readEntry(s: Side) {
   const { found, url } = readListing(input)
   const e = newEntry(state.entries[s].place)
   e.house.people = state.entries[s].house.people
+  e.house.cooling = state.entries[s].house.cooling
   Object.assign(e.house, found)
   e.found = FIELDS.filter((f) => found[f] !== undefined)
   e.url = url
@@ -365,8 +377,6 @@ function readEntry(s: Side) {
 
 /* ---------- αποτέλεσμα ---------- */
 
-const perMonth = (r: Estimate) =>
-  Math.round(r.low / 12) === Math.round(r.high / 12) ? euro(r.high / 12) : `${Math.round(r.low / 12)}–${euro(r.high / 12)}`
 let shareText = ''
 /** Σπίτι → ενοίκιο από το οποίο και κάτω συμφέρει */
 let offers = new Map<Side, number>()
@@ -428,25 +438,30 @@ function render() {
   $('deals').innerHTML = deals.map((t) =>
     `<li>Το ${candidates[t.index].name} γίνεται φτηνότερο με ενοίκιο κάτω από <b>${euro(t.rent)}</b>, δηλαδή ${euro(t.drop)} λιγότερα.</li>`).join('')
 
-  // Οι μπάρες έχουν όλες την ίδια κλίμακα, άρα το μήκος δείχνει πραγματικά ευρώ.
-  const longest = Math.max(...shown.map((s) => cost(s).rent))
-  const row = (label: string, amount: (s: Side) => number | null, text: (s: Side) => string) =>
-    `<li><h3>${label}</h3>${shown.map((s) => {
-      const n = amount(s)
-      return `<div class="half" data-tone="${s % 3}"><span>${text(s)}</span><i class="${n === null ? 'unknown' : ''}" style="width:${n === null ? 12 : Math.min(100, (n / longest) * 100).toFixed(1)}%"></i></div>`
-    }).join('')}</li>`
-  $('rows').innerHTML =
-    row('Ενοίκιο', (s) => cost(s).rent, (s) => euro(cost(s).rent / 12)) +
-    row('Κοινόχρηστα', (s) => cost(s).charges, (s) => { const c = cost(s).charges; return c === null ? 'άγνωστα' : euro(c / 12) }) +
-    row('Θέρμανση', (s) => cost(s).heating.mid, (s) => (house(s).heatingInCharges ? 'στα κοινόχρηστα' : perMonth(cost(s).heating))) +
-    row('Ζεστό νερό', (s) => cost(s).hotWater.mid, (s) => perMonth(cost(s).hotWater))
+  // Ένα ποσό σε κάθε γραμμή, ώστε να προστίθενται με το μάτι. Το εύρος μπαίνει μόνο στο σύνολο.
+  const columns = shown.map((s) => {
+    const c = cost(s)
+    const n = roundTogether([c.rent, c.charges ?? 0, c.heating.mid, c.cooling.mid, c.hotWater.mid].map((x) => x / 12))
+    const season = (year: number, when: string) => (year >= 1 ? `${euro(year)} ${when}` : '')
+    return [
+      [euro(n[0])],
+      [c.charges === null ? 'άγνωστα' : euro(n[1])],
+      house(s).heatingInCharges ? ['στα κοινόχρηστα'] : [euro(n[2]), season(c.heating.mid, 'τον χειμώνα')],
+      [euro(n[3]), season(c.cooling.mid, 'το καλοκαίρι')],
+      [euro(n[4])],
+      [euro(c.total.mid / 12), `από ${euro(c.total.low / 12)} έως ${euro(c.total.high / 12)}`],
+    ]
+  })
+  const lines = ['Ενοίκιο', 'Κοινόχρηστα', 'Θέρμανση', 'Ψύξη', 'Ζεστό νερό', 'Σύνολο τον μήνα']
+  $('rows').innerHTML = `<table><thead><tr><td></td>${shown.map((s) => `<th scope="col" data-tone="${s % 3}">Σπίτι ${LETTER[s]}</th>`).join('')}</tr></thead><tbody>${
+    lines.map((label, i) => `<tr><th scope="row">${label}</th>${columns.map((c) => `<td>${c[i][0]}${c[i][1] ? `<small>${c[i][1]}</small>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`
 
   $('questions').innerHTML = shown.map((s) => `<section data-tone="${s % 3}"><h3>Σπίτι ${LETTER[s]}</h3><ul>${
     questions(house(s)).map((q) => `<li>${q}</li>`).join('')}</ul>${button('message', s, 'Μήνυμα στον ιδιοκτήτη', 'text')}</section>`).join('')
   offers = new Map(deals.map((t) => [shown[t.index], t.rent]))
 
   shareText = `${r.title.join('')}. ${r.detail} ${shown.map((s) =>
-    `Σπίτι ${LETTER[s]}: ${euro(cost(s).total.mid / 12)}/μήνα${cost(s).charges === null ? ' χωρίς τα κοινόχρηστα' : ''}`).join(', ')} (εκτίμηση με θέρμανση και ζεστό νερό).${
+    `Σπίτι ${LETTER[s]}: ${euro(cost(s).total.mid / 12)}/μήνα${cost(s).charges === null ? ' χωρίς τα κοινόχρηστα' : ''}`).join(', ')} (εκτίμηση με θέρμανση, ψύξη και ζεστό νερό).${
     deals.map((t) => ` Το ${candidates[t.index].name} γίνεται φτηνότερο με ενοίκιο κάτω από ${euro(t.rent)}.`).join('')}`
 }
 
@@ -502,6 +517,12 @@ document.addEventListener('input', (ev) => {
       break
     case 'heating': e.house.heating = el.value as Heating; answer(e, f); break
     case 'building': e.house.building = el.value as Building; answer(e, f); break
+    case 'cooling':
+      e.house.cooling = el.value === 'yes'
+      // Ίδια συνήθεια και στα υπόλοιπα, εκτός αν έχει απαντηθεί κάτι άλλο.
+      state.entries.forEach((x) => { x.house.cooling ??= e.house.cooling })
+      sides().forEach(checkPeople)
+      break
     case 'people':
       // Ίδιοι άνθρωποι, όποιο σπίτι κι αν διαλέξουν.
       state.entries.forEach((x) => { x.house.people = +el.value })
@@ -558,7 +579,7 @@ document.addEventListener('click', (ev) => {
     case 'paste': e.pasting = true; renderEntry(s); return $(`listing${s}`).focus()
     case 'close-paste': e.pasting = false; e.message = ''; return renderEntry(s)
     case 'edit': e.editing = !e.editing; return renderEntry(s)
-    case 'reset': state.entries[s] = { ...newEntry(e.place), pasting: true }; state.entries[s].house.people = e.house.people; renderEntry(s); render(); return $(`listing${s}`).focus()
+    case 'reset': state.entries[s] = { ...newEntry(e.place), pasting: true }; Object.assign(state.entries[s].house, { people: e.house.people, cooling: e.house.cooling }); renderEntry(s); render(); return $(`listing${s}`).focus()
   }
 })
 
