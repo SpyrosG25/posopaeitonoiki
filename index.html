@@ -6,57 +6,51 @@
 <title>Πόσο Πάει το Νοίκι;</title>
 <meta name="description" content="Δες πόσο θα σου βγαίνει πραγματικά ένα σπίτι και σύγκρινε όσα θέλεις: ενοίκιο, κοινόχρηστα, θέρμανση και ζεστό νερό.">
 <meta property="og:title" content="Πόσο Πάει το Νοίκι;">
-<meta property="og:description" content="Το νοίκι είναι μόνο η αρχή. Δες τι θα πληρώνεις πραγματικά.">
+<meta property="og:description" content="Δες πόσο θα σου βγαίνει πραγματικά ένα σπίτι και σύγκρινε όσα θέλεις: ενοίκιο, κοινόχρηστα, θέρμανση και ζεστό νερό.">
 <meta property="og:image" content="https://spyrosg25.github.io/posopaeitonoiki/og.jpg">
 <meta property="og:url" content="https://spyrosg25.github.io/posopaeitonoiki/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#e6e3dd">
+<meta name="theme-color" content="#f39c97">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
-<body class="empty">
-<header>
-  <span class="brand">Πόσο πάει το νοίκι;</span>
-  <label>Περιοχή <select id="region"></select></label>
+<body>
+<header class="day">
+  <div class="intro">
+    <h1>Πόσο πάει το νοίκι;</h1>
+    <p>Δες πόσο βγαίνει ένα σπίτι με όλα τα έξοδα μέσα, ή σύγκρινε όσα θέλεις.</p>
+    <label class="region"><span>Τα σπίτια είναι σε</span><select id="region"></select></label>
+  </div>
+  <svg class="hill" viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="d0" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d98a96"/><stop offset="1" stop-color="#eba99b"/></linearGradient><linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b96f93"/><stop offset="1" stop-color="#cf8a9a"/></linearGradient><linearGradient id="d2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a9648c"/><stop offset="1" stop-color="#b8749a"/></linearGradient></defs><path fill="url(#d0)" d="M0 300V81L20 81L40 82L60 86L80 93L100 99L120 99L140 97L160 95L180 96L200 97L220 96L240 93L260 92L280 96L300 104L320 112L340 116L360 120L380 125L400 131L420 137L440 138L460 135L480 132L500 132L520 132L540 130L560 124L580 117L600 112L620 109L640 107L660 103L680 97L700 94L720 96L740 101L760 105L780 106L800 106L820 108L840 112L860 114L880 112L900 108L920 104L940 105L960 108L980 110L1000 108L1020 107L1040 108L1060 111L1080 111L1100 106L1120 99L1140 93L1160 90L1180 89L1200 87L1220 83L1240 82L1260 86L1280 93L1300 99L1320 101L1340 100L1360 101L1380 103L1400 105L1420 102L1440 96L1460 90L1480 87L1500 85L1520 81L1540 73L1560 65L1580 59L1600 57V300Z"/><path fill="url(#d1)" d="M0 300V182L20 182L40 182L60 183L80 184L100 182L120 181L140 180L160 181L180 180L200 175L220 168L240 161L260 156L280 152L300 147L320 143L340 141L360 140L380 140L400 138L420 136L440 135L460 137L480 141L500 145L520 147L540 148L560 149L580 150L600 150L620 148L640 146L660 147L680 149L700 151L720 152L740 151L760 151L780 153L800 156L820 159L840 162L860 166L880 173L900 178L920 180L940 180L960 180L980 181L1000 183L1020 185L1040 185L1060 184L1080 185L1100 185L1120 183L1140 180L1160 178L1180 178L1200 180L1220 182L1240 181L1260 180L1280 179L1300 178L1320 176L1340 173L1360 170L1380 170L1400 171L1420 172L1440 171L1460 169L1480 168L1500 169L1520 171L1540 173L1560 176L1580 179L1600 183V300Z"/><path fill="url(#d2)" d="M0 300V232Q400 214 800 224T1600 220V300Z"/></svg>
 </header>
 
 <main>
-  <section class="hero">
-    <div class="answer" aria-live="polite">
-      <h1 id="title">Πόσο πάει το νοίκι;</h1>
-      <p id="detail"></p>
-      <button id="fill" data-action="edit" hidden></button>
-    </div>
-    <form id="add">
-      <label for="listing">Σύνδεσμος ή κείμενο αγγελίας</label>
-      <div><textarea id="listing" rows="1" placeholder="Επικόλλησέ το εδώ" autocomplete="off"></textarea><button>Προσθήκη</button></div>
-      <button type="button" data-action="manual">Δεν έχω αγγελία, τα γράφω εγώ</button>
-    </form>
-    <ul id="street"></ul>
-  </section>
+  <div id="houses">
+    <div id="street"></div>
+    <div id="cards"></div>
+  </div>
+  <div id="go"><button id="add"></button><button id="compare">Δες ποιο συμφέρει</button></div>
 
-  <section class="numbers">
-    <table>
-      <thead><tr><th scope="col">Σπίτι</th><th scope="col">Ενοίκιο</th><th scope="col">Κοινόχρηστα</th><th scope="col">Θέρμανση</th><th scope="col">Ζεστό νερό</th><th scope="col">Τον μήνα</th><td></td></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <button id="copy">Αντιγραφή</button>
-  </section>
-
-  <section class="ask">
-    <h2>Ρώτα πριν υπογράψεις</h2>
-    <div id="questions"></div>
-  </section>
+  <div id="result" tabindex="-1" hidden>
+    <section class="night">
+      <svg class="stars" viewBox="0 0 800 100" preserveAspectRatio="xMidYMin slice" fill="#fff" aria-hidden="true"><circle cx="40" cy="30" r="1.2"/><circle cx="110" cy="70" r="1"/><circle cx="190" cy="24" r="1.4"/><circle cx="260" cy="58" r="1"/><circle cx="330" cy="20" r="1.2"/><circle cx="420" cy="48" r="1"/><circle cx="500" cy="26" r="1.3"/><circle cx="585" cy="64" r="1"/><circle cx="660" cy="30" r="1.1"/><circle cx="735" cy="72" r="1.3"/><circle cx="780" cy="22" r="1"/></svg>
+      <div class="verdict">
+        <h2 id="verdict"></h2>
+        <p id="detail"></p>
+        <button id="fill-charges" hidden></button>
+      </div>
+      <div class="cols" id="night" aria-hidden="true"></div>
+      <svg class="hill" viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="n0" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5b3767"/><stop offset="1" stop-color="#6d4576"/></linearGradient><linearGradient id="n1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#472b55"/><stop offset="1" stop-color="#573662"/></linearGradient><linearGradient id="n2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3a2346"/><stop offset="1" stop-color="#35203b"/></linearGradient></defs><path fill="url(#n0)" d="M0 300V81L20 81L40 82L60 86L80 93L100 99L120 99L140 97L160 95L180 96L200 97L220 96L240 93L260 92L280 96L300 104L320 112L340 116L360 120L380 125L400 131L420 137L440 138L460 135L480 132L500 132L520 132L540 130L560 124L580 117L600 112L620 109L640 107L660 103L680 97L700 94L720 96L740 101L760 105L780 106L800 106L820 108L840 112L860 114L880 112L900 108L920 104L940 105L960 108L980 110L1000 108L1020 107L1040 108L1060 111L1080 111L1100 106L1120 99L1140 93L1160 90L1180 89L1200 87L1220 83L1240 82L1260 86L1280 93L1300 99L1320 101L1340 100L1360 101L1380 103L1400 105L1420 102L1440 96L1460 90L1480 87L1500 85L1520 81L1540 73L1560 65L1580 59L1600 57V300Z"/><path fill="url(#n1)" d="M0 300V182L20 182L40 182L60 183L80 184L100 182L120 181L140 180L160 181L180 180L200 175L220 168L240 161L260 156L280 152L300 147L320 143L340 141L360 140L380 140L400 138L420 136L440 135L460 137L480 141L500 145L520 147L540 148L560 149L580 150L600 150L620 148L640 146L660 147L680 149L700 151L720 152L740 151L760 151L780 153L800 156L820 159L840 162L860 166L880 173L900 178L920 180L940 180L960 180L980 181L1000 183L1020 185L1040 185L1060 184L1080 185L1100 185L1120 183L1140 180L1160 178L1180 178L1200 180L1220 182L1240 181L1260 180L1280 179L1300 178L1320 176L1340 173L1360 170L1380 170L1400 171L1420 172L1440 171L1460 169L1480 168L1500 169L1520 171L1540 173L1560 176L1580 179L1600 183V300Z"/><path fill="url(#n2)" d="M0 300V232Q400 214 800 224T1600 220V300Z"/></svg>
+    </section>
+    <section class="bill">
+      <div class="cols" id="totals"></div>
+      <ul id="rows"></ul>
+      <div id="actions"><button id="copy">Αντιγραφή</button><button id="restart" class="secondary">Νέα σύγκριση</button></div>
+    </section>
+    <section class="ask"><h2>Ρώτα πριν υπογράψεις</h2><div id="questions"></div></section>
+  </div>
 </main>
 
-<footer>Τα ποσά είναι εκτίμηση για όλο τον χρόνο, με τιμές ενέργειας: <span id="as-of"></span>. Ένας περσινός λογαριασμός είναι πάντα πιο ακριβής. Ό,τι γράφεις μένει στη συσκευή σου.</footer>
-
-<dialog id="sheet" aria-label="Στοιχεία σπιτιού">
-  <form id="house-form" novalidate>
-    <button type="button" class="close" data-action="close">Κλείσιμο</button>
-    <div id="fields"></div>
-    <div class="end"><button class="go">Υπολόγισε</button><button type="button" id="delete" data-action="delete">Διαγραφή</button></div>
-  </form>
-</dialog>
+<footer>Τα ποσά είναι εκτίμηση, με τιμές ενέργειας: <span id="as-of"></span>. Ένας περσινός λογαριασμός είναι πάντα πιο ακριβής. Ό,τι γράφεις μένει στη συσκευή σου.</footer>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

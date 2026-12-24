@@ -65,13 +65,13 @@ describe('κατάταξη', () => {
   it('βγάζει φτηνότερο αν το άλλο χάνει ακόμα και με μηδενικά κοινόχρηστα', () => {
     const r = judge(house({ ...base, rent: 550, charges: 25 }), house({ ...base, rent: 700 }))
     expect(r.winner).toBe(0)
-    expect(r.detail).toContain('Τουλάχιστον')
+    expect(r.title[0]).toContain('τουλάχιστον')
   })
 
   it('ξεχωρίζει τα μηδενικά κοινόχρηστα από τα άγνωστα', () => {
     const r = judge(house({ ...base, rent: 550, charges: 0 }), house({ ...base, rent: 550, charges: 30 }))
     expect(r.winner).toBe(0)
-    expect(r.detail).toContain('360')
+    expect(r.title[1]).toContain('360')
   })
 
   it('το λέει όταν λείπουν από όλα', () => {

@@ -1,12 +1,6 @@
-import '@fontsource-variable/geologica/wght.css'
+import '@fontsource-variable/commissioner/wght.css'
 import './style.css'
-import a0 from './buildings/a.webp'
-import a1 from './buildings/a-lit.webp'
-import b0 from './buildings/b.webp'
-import b1 from './buildings/b-lit.webp'
-import c0 from './buildings/c.webp'
-import c1 from './buildings/c-lit.webp'
-import { emptyHouse, yearlyCost } from './calc'
+import { emptyHouse, isComplete, yearlyCost } from './calc'
 import type { Estimate, House, YearlyCost } from './calc'
 import { BUILDING, HEATING, PRICES_AS_OF, REGION } from './data'
 import type { Building, Heating, Region } from './data'
@@ -15,93 +9,55 @@ import { readListing } from './listing'
 import { questions } from './questions'
 import { rank } from './rank'
 
-const PICTURES = [[a0, a1], [b0, b1], [c0, c1]] as const
+const pictures = import.meta.glob<string>('./buildings/*.webp', { eager: true, import: 'default' })
+/** Τρία κτίρια που εναλλάσσονται: απόγευμα, νύχτα, νύχτα με φώτα. */
+const picture = (side: number, look: 'day' | 'dark' | 'lit') => pictures[`./buildings/${side % 3}-${look}.webp`]
 
-/** Πεδία που μπορεί να βρει η αγγελία. */
-const FIELDS = ['rent', 'area', 'heating', 'building', 'charges', 'heatingInCharges', 'exposed', 'solar'] as const
-type Field = (typeof FIELDS)[number]
+const LETTER = [...'ΑΒΓΔΕΖ']
+const MAX = LETTER.length
 
-interface Entry { id: number; name: string; house: House; found: Field[]; url: string | null }
-interface State { region: Region; nextId: number; entries: Entry[] }
+/** Πεδία που μπορεί να βρει η αγγελία ή να συμπληρώσει ο χρήστης. */
+type Field = 'rent' | 'area' | 'heating' | 'building' | 'charges' | 'heatingInCharges' | 'exposed' | 'solar'
+const FIELDS: Field[] = ['rent', 'area', 'heating', 'building', 'charges', 'heatingInCharges', 'exposed', 'solar']
 
-const STORAGE = 'posopaeitonoiki:2'
-const state: State = load() ?? { region: 'central', nextId: 1, entries: [] }
+interface Entry {
+  house: House
+  /** Ό,τι έγραψε ο χρήστης στα αριθμητικά πεδία, όπως το έγραψε */
+  typed: Partial<Record<Field, string>>
+  /** Τα πεδία που βρέθηκαν στην αγγελία: τα δείχνουμε μαζεμένα, δεν τα ξαναζητάμε */
+  found: Field[]
+  url: string | null
+  /** false = περιμένουμε σύνδεσμο, true = φόρμα */
+  open: boolean
+  editing: boolean
+  message: string
+}
+/** Θέση στη λίστα: 0 = σπίτι Α */
+type Side = number
+interface State { region: Region; tab: Side; done: boolean; entries: Entry[] }
+
+const newEntry = (): Entry => ({ house: emptyHouse(), typed: {}, found: [], url: null, open: false, editing: false, message: '' })
+const newState = (region: Region = 'central'): State => ({ region, tab: 0, done: false, entries: [newEntry(), newEntry()] })
+
+const STORAGE = 'posopaeitonoiki:3'
+let state = load() ?? newState()
 
 function load(): State | null {
   try {
     const s = JSON.parse(localStorage.getItem(STORAGE) ?? 'null') as State | null
-    const valid = s && s.region in REGION && Array.isArray(s.entries) &&
-      s.entries.every((e) => e.house.rent && e.house.area && e.house.heating in HEATING && e.house.building in BUILDING && Array.isArray(e.found))
+    const valid = s && s.region in REGION && s.entries?.length >= 1 && s.entries.length <= MAX && s.tab < s.entries.length &&
+      s.entries.every((e) => e.house.heating in HEATING && e.house.building in BUILDING && Array.isArray(e.found))
     return valid ? s : null
   } catch { return null }
 }
 function save() { try { localStorage.setItem(STORAGE, JSON.stringify(state)) } catch { /* ιδιωτική περιήγηση */ } }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-const perMonth = (r: Estimate) => `${Math.round(r.low / 12)}–${euro(r.high / 12)}`
+const find = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null
+const sides = (): Side[] => state.entries.map((_, i) => i)
+const untouched = (e: Entry) => !e.open
 
-/* ---------- σελίδα ---------- */
-
-let shareText = ''
-
-function render() {
-  save()
-  const list = state.entries
-  document.body.classList.toggle('empty', list.length === 0)
-  if (!list.length) {
-    $('title').textContent = 'Πόσο πάει το νοίκι;'
-    $('detail').textContent = 'Το νοίκι είναι μόνο η αρχή. Βάλε ένα σπίτι και δες τι θα πληρώνεις πραγματικά. Βάλε κι άλλα και δες ποιο συμφέρει.'
-    $('fill').hidden = true
-    $('street').innerHTML = PICTURES.map(([off]) => `<li><img src="${off}" alt="" width="800" height="1090"></li>`).join('')
-    return
-  }
-
-  const costs = list.map((e) => yearlyCost(e.house, state.region))
-  const r = rank(list.map((e, i) => ({ name: e.name, cost: costs[i] })))
-
-  $('title').innerHTML = `${escapeHtml(r.title[0])}<em>${escapeHtml(r.title[1])}</em>${escapeHtml(r.title[2])}`
-  $('detail').textContent = r.detail
-  const fill = $('fill')
-  fill.hidden = r.missingCharges === null
-  if (r.missingCharges !== null) {
-    fill.textContent = 'Συμπλήρωσε τα κοινόχρηστα'
-    fill.dataset.id = String(list[r.missingCharges].id)
-  }
-
-  $('street').innerHTML = r.order.map((i) => {
-    const e = list[i]
-    const [off, lit] = PICTURES[(e.id - 1) % PICTURES.length]
-    return `<li class="${r.winner === i ? 'win' : ''}"><button data-action="edit" data-id="${e.id}" aria-label="Αλλαγή: ${escapeHtml(e.name)}">
-      <img src="${r.winner === i ? lit : off}" alt="" width="800" height="1090">
-      <strong>${euro(costs[i].total.mid / 12)}</strong><span>${escapeHtml(e.name)}, ${e.house.area} τ.μ.</span><span class="dim">ενοίκιο ${euro(costs[i].rent / 12)}${costs[i].charges === null ? ', λείπουν κοινόχρηστα' : ''}</span></button></li>`
-  }).join('')
-
-  $('rows').innerHTML = r.order.map((i) => row(list[i], costs[i], r.winner === i)).join('')
-  $('questions').innerHTML = r.order.map((i) => `<section><h3>${escapeHtml(list[i].name)}</h3><ul>${
-    questions(list[i].house).map((q) => `<li>${q}</li>`).join('')}</ul></section>`).join('')
-
-  shareText = `${r.title.join('')}. ${r.detail}\n${r.order.map((i) =>
-    `${list[i].name}: ${euro(costs[i].total.mid / 12)}/μήνα${costs[i].charges === null ? ' συν κοινόχρηστα' : ''}`).join('\n')}\n(Εκτίμηση με θέρμανση και ζεστό νερό)`
-}
-
-function row(e: Entry, c: YearlyCost, win: boolean): string {
-  const h = e.house
-  const about = [`${h.area} τ.μ.`, h.heating === 'unknown' ? '' : HEATING[h.heating].label.toLowerCase(), h.building === 'unknown' ? '' : BUILDING[h.building].label.toLowerCase().replace(/([α-ω])$/, (l) => (h.building.startsWith('class') ? l.toUpperCase() : l))]
-  const cell = (label: string, value: string) => `<td data-label="${label}">${value}</td>`
-  return `<tr class="${win ? 'win' : ''}">
-    <th scope="row">${escapeHtml(e.name)}<small>${about.filter(Boolean).join(', ')}</small></th>
-    ${cell('Ενοίκιο', euro(c.rent / 12))}
-    ${cell('Κοινόχρηστα', c.charges === null ? 'άγνωστα' : euro(c.charges / 12))}
-    ${cell('Θέρμανση', h.heatingInCharges ? 'μέσα' : perMonth(c.heating))}
-    ${cell('Ζεστό νερό', perMonth(c.hotWater))}
-    <td class="sum" data-label="Τον μήνα">${euro(c.total.mid / 12)}${c.charges === null ? '<small>+ κοινόχρηστα</small>' : ''}</td>
-    <td class="do">${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">Αγγελία</a>` : ''}<button data-action="edit" data-id="${e.id}">Αλλαγή</button></td></tr>`
-}
-
-/* ---------- φόρμα ενός σπιτιού ---------- */
-
-const dialog = $<HTMLDialogElement>('sheet')
-let draft: Entry | null = null
+/* ---------- φόρμα ---------- */
 
 function summary(h: House, f: Field): string {
   switch (f) {
@@ -109,130 +65,299 @@ function summary(h: House, f: Field): string {
     case 'area': return `${h.area} τ.μ.`
     case 'heating': return HEATING[h.heating].label
     case 'building': return BUILDING[h.building].label
-    case 'charges': return `Κοινόχρηστα ${euro(h.charges ?? 0)}`
-    case 'heatingInCharges': return 'Θέρμανση στα κοινόχρηστα'
-    case 'exposed': return 'Τελευταίος όροφος ή πιλοτή'
-    case 'solar': return 'Ηλιακός'
+    case 'charges': return `κοινόχρηστα ${euro(h.charges ?? 0)}`
+    case 'heatingInCharges': return 'θέρμανση στα κοινόχρηστα'
+    case 'exposed': return 'τελευταίος όροφος ή πιλοτή'
+    case 'solar': return 'ηλιακός'
   }
 }
 
-const number = (f: 'rent' | 'area' | 'charges', label: string, unit: string, value: number | null) =>
-  `<div class="field" data-field="${f}"><label for="${f}">${label}</label><div class="unit"><input id="${f}" name="${f}" inputmode="decimal" autocomplete="off" value="${value === null ? '' : String(value).replace('.', ',')}"><span>${unit}</span></div></div>`
-const choices = (name: string, options: [string, string][], value: string, cls = '') =>
-  `<div class="choices ${cls}">${options.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${v === value ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`
-const tick = (f: 'heatingInCharges' | 'exposed' | 'solar', label: string, on: boolean) =>
-  `<label class="tick" data-field="${f}"><input type="checkbox" name="${f}" ${on ? 'checked' : ''}><span>${label}</span></label>`
+const numberInput = (s: Side, f: Field, label: string, hint: string) =>
+  `<div><label class="label" for="${f}${s}">${label} <i>${hint}</i></label><input id="${f}${s}" data-side="${s}" data-field="${f}" inputmode="decimal" autocomplete="off"></div>`
 
-function openSheet(e: Entry, message = '') {
-  draft = e
-  const h = e.house
-  const isNew = !state.entries.some((x) => x.id === e.id)
-  // Σε νέα αγγελία ζητάμε μόνο όσα λείπουν. Στην αλλαγή φαίνονται όλα.
-  const hide = isNew ? e.found : []
-  $('fields').innerHTML = `
-    <h2>${hide.length ? 'Συμπλήρωσε όσα λείπουν' : isNew ? 'Νέο σπίτι' : escapeHtml(e.name)}</h2>
-    ${message ? `<p class="message">${escapeHtml(message)}</p>` : ''}
-    ${hide.length ? `<div class="found"><p>Από την αγγελία</p><ul>${hide.map((f) => `<li>${escapeHtml(summary(h, f))}</li>`).join('')}</ul><button type="button" data-action="show-all">Διόρθωση</button></div>` : ''}
-    <div class="two">${number('rent', 'Ενοίκιο', '€/μήνα', h.rent)}${number('area', 'Εμβαδόν', 'τ.μ.', h.area)}</div>
-    ${number('charges', 'Κοινόχρηστα, αν τα ξέρεις', '€/μήνα', h.charges)}
-    <fieldset class="field" data-field="heating"><legend>Θέρμανση</legend>${choices('heating', Object.entries(HEATING).map(([k, v]) => [k, v.label]), h.heating)}</fieldset>
-    <fieldset class="field" data-field="building"><legend>Ενεργειακή κλάση</legend>${
-      choices('building', [['classA', 'Α'], ['classB', 'Β'], ['classC', 'Γ'], ['classD', 'Δ'], ['classE', 'Ε'], ['classZ', 'Ζ'], ['classH', 'Η']], h.building, 'letters')}
-      <p>ή έτος κατασκευής, αν δεν τη γράφει</p>${
-      choices('building', [['pre1980', 'Πριν το 1980'], ['from1980', '1980–2010'], ['post2010', 'Μετά το 2010'], ['unknown', 'Δεν ξέρω']], h.building)}</fieldset>
-    <div class="ticks">${tick('solar', 'Ηλιακός θερμοσίφωνας', h.solar)}${tick('exposed', 'Τελευταίος όροφος ή πάνω από πιλοτή', h.exposed)}${tick('heatingInCharges', 'Η θέρμανση είναι μέσα στα κοινόχρηστα', h.heatingInCharges)}</div>
-    <div class="field"><label for="name">Όνομα, για να το ξεχωρίζεις</label><input id="name" name="name" maxlength="28" autocomplete="off" value="${escapeHtml(e.name)}"></div>`
-  for (const f of hide) $('fields').querySelector(`[data-field="${f}"]`)?.setAttribute('hidden', '')
-  $('delete').hidden = isNew
-  if (!dialog.open) dialog.showModal()
-  dialog.scrollTop = 0
-  const first = $('fields').querySelector<HTMLInputElement>('.field:not([hidden]) input[inputmode]')
-  if (matchMedia('(hover: hover)').matches) first?.focus()
+const chip = (s: Side, f: 'heating' | 'building', value: string, label: string) =>
+  `<label class="${value}"><input type="radio" name="${f}${s}" value="${value}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
+
+function fieldHtml(s: Side, f: Field): string {
+  switch (f) {
+    case 'rent': return numberInput(s, f, 'Ενοίκιο', '€/μήνα')
+    case 'area': return numberInput(s, f, 'Εμβαδόν', 'τ.μ.')
+    case 'charges': return numberInput(s, f, 'Κοινόχρηστα', '€/μήνα, αν τα ξέρεις')
+    case 'heating':
+      return `<fieldset><legend class="label">Θέρμανση</legend><div class="chips">${
+        Object.entries(HEATING).map(([k, v]) => chip(s, 'heating', k, v.label)).join('')}</div></fieldset>`
+    case 'building':
+      return `<fieldset><legend class="label">Ενεργειακή κλάση</legend><div class="chips scale">${
+        ([['classA', 'Α'], ['classB', 'Β'], ['classC', 'Γ'], ['classD', 'Δ'], ['classE', 'Ε'], ['classZ', 'Ζ'], ['classH', 'Η']] as const)
+          .map(([k, l]) => chip(s, 'building', k, l)).join('')
+      }</div><p class="label"><i>ή έτος κατασκευής, αν δεν τη γράφει</i></p><div class="chips">${
+        ([['pre1980', 'Πριν το 1980'], ['from1980', '1980–2010'], ['post2010', 'Μετά το 2010'], ['unknown', 'Δεν ξέρω']] as const)
+          .map(([k, l]) => chip(s, 'building', k, l)).join('')}</div></fieldset>`
+    case 'heatingInCharges': return toggle(s, f, 'Θέρμανση μέσα στα κοινόχρηστα')
+    case 'exposed': return toggle(s, f, 'Τελευταίος όροφος ή πάνω από πιλοτή')
+    case 'solar': return toggle(s, f, 'Ηλιακός θερμοσίφωνας')
+  }
+}
+const toggle = (s: Side, f: Field, label: string): string =>
+  `<label><input type="checkbox" id="${f}${s}" data-side="${s}" data-field="${f}"><span>${label}</span></label>`
+
+const button = (action: string, s: Side, label: string, cls = 'primary') =>
+  `<button class="${cls}" data-action="${action}" data-side="${s}">${label}</button>`
+
+/** Ενοίκιο και εμβαδόν δίπλα δίπλα όταν ζητάμε και τα δύο. */
+function pair(s: Side, fields: Field[]): string {
+  const both = fields.includes('rent') && fields.includes('area')
+  const rest = both ? fields.filter((f) => f !== 'rent' && f !== 'area') : fields
+  return (both ? `<div class="pair">${fieldHtml(s, 'rent')}${fieldHtml(s, 'area')}</div>` : '') + rest.map((f) => fieldHtml(s, f)).join('')
 }
 
-$<HTMLFormElement>('house-form').addEventListener('submit', (ev) => {
-  ev.preventDefault()
-  if (!draft) return
-  const data = new FormData(ev.target as HTMLFormElement)
-  const text = (k: string) => String(data.get(k) ?? '')
-  const rent = parseNumber(text('rent'))
-  const area = parseNumber(text('area'))
-  for (const [id, value] of [['area', area], ['rent', rent]] as const) {
-    const input = $<HTMLInputElement>(id)
-    input.toggleAttribute('aria-invalid', !value)
-    if (!value) { input.closest('.field')?.removeAttribute('hidden'); input.focus() }
-  }
-  if (!rent || !area) return
-
-  draft.house = {
-    ...draft.house, rent, area,
-    charges: parseNumber(text('charges')),
-    heating: text('heating') as Heating,
-    building: text('building') as Building,
-    solar: data.has('solar'), exposed: data.has('exposed'), heatingInCharges: data.has('heatingInCharges'),
-  }
-  draft.name = text('name').trim() || draft.name
-  const at = state.entries.findIndex((e) => e.id === draft!.id)
-  if (at < 0) { state.entries.push(draft); state.nextId++ } else state.entries[at] = draft
-  dialog.close()
+/** Φτιάχνει από την αρχή τις πολυκατοικίες και τις κάρτες, όταν αλλάζει το πλήθος τους. */
+function build() {
+  $('houses').style.setProperty('--n', String(state.entries.length))
+  $('street').innerHTML = sides().map((s) => `<button class="house" id="tab${s}" data-action="tab" data-side="${s}" data-tone="${s % 3}" style="--i:${s + 1}">
+    <img src="${picture(s, 'day')}" alt="" width="780" height="960"><span class="sign" id="sign${s}"></span></button>`).join('')
+  $('cards').innerHTML = sides().map((s) => `<section class="entry" id="entry${s}" data-tone="${s % 3}" style="--i:${s + 1}" aria-label="Σπίτι ${LETTER[s]}"></section>`).join('')
+  sides().forEach(renderEntry)
+  $('add').hidden = state.entries.length >= MAX
+  $('add').textContent = `Πρόσθεσε σπίτι ${LETTER[state.entries.length] ?? ''}`
   render()
-  scrollTo({ top: 0, behavior: 'smooth' })
-})
-dialog.addEventListener('close', () => { draft = null })
+}
 
-const blank = (): Entry => ({ id: state.nextId, name: `Σπίτι ${state.nextId}`, house: emptyHouse(), found: [], url: null })
+function renderEntry(s: Side) {
+  const e = state.entries[s]
+  const el = $(`entry${s}`)
+  const message = `<p class="message" role="status">${escapeHtml(e.message)}</p>`
 
-function addFrom(input: string) {
-  const { found, url, place } = readListing(input)
-  const e = blank()
+  if (!e.open) {
+    const kept = find<HTMLTextAreaElement>(`listing${s}`)?.value ?? ''
+    el.innerHTML = `<div><label class="label" for="listing${s}">Σύνδεσμος ή κείμενο της αγγελίας</label>
+      <textarea id="listing${s}" data-side="${s}" placeholder="https://…" autocomplete="off"></textarea></div>
+      ${message}${button('read', s, 'Συνέχεια')}${button('manual', s, 'Τα γράφω εγώ', 'text')}
+      ${state.entries.length > 2 ? button('remove', s, 'Αφαίρεση σπιτιού', 'text') : ''}`
+    $<HTMLTextAreaElement>(`listing${s}`).value = kept
+    return
+  }
+
+  const ask = FIELDS.filter((f) => e.editing || !e.found.includes(f))
+  const toggles = ask.filter((f) => f === 'heatingInCharges' || f === 'exposed' || f === 'solar')
+  const main = ask.filter((f) => !(toggles as Field[]).includes(f))
+  const hasListing = e.found.length > 0 || e.url !== null
+  const following = state.entries.findIndex((x, i) => i > s && untouched(x))
+
+  el.innerHTML = `
+    ${hasListing ? `<div class="found">
+      ${e.found.length ? `<ul>${e.found.map((f) => `<li>${escapeHtml(summary(e.house, f))}</li>`).join('')}</ul>` : ''}
+      <div>${e.found.length ? button('edit', s, e.editing ? 'Εντάξει' : 'Διόρθωση', 'text') : ''}
+      ${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">Άνοιγμα</a>` : ''}
+      ${button('reset', s, 'Άλλη αγγελία', 'text')}</div></div>` : ''}
+    ${message}
+    ${main.length && e.found.length && !e.editing ? '<h3>Συμπλήρωσε όσα λείπουν</h3>' : ''}
+    ${pair(s, main)}
+    ${toggles.length ? `<fieldset><legend class="label">Ισχύει κάτι από αυτά;</legend><div class="chips ticks">${toggles.map((f) => fieldHtml(s, f)).join('')}</div></fieldset>` : ''}
+    ${following > 0
+      ? button('forward', s, `Επόμενο: σπίτι ${LETTER[following]}`, 'primary narrow') + button('next', s, 'Δες το αποτέλεσμα τώρα', 'text narrow')
+      : button('next', s, 'Δες το αποτέλεσμα', 'primary narrow')}
+    ${hasListing ? '' : button('reset', s, 'Έχω σύνδεσμο ή κείμενο', 'text')}
+    ${state.entries.length > 2 ? button('remove', s, 'Αφαίρεση σπιτιού', 'text') : ''}`
+
+  for (const f of ['rent', 'area', 'charges'] as const) {
+    const input = find<HTMLInputElement>(`${f}${s}`)
+    if (input) input.value = e.typed[f] ?? (e.house[f] === null ? '' : String(e.house[f]).replace('.', ','))
+  }
+  for (const f of ['heating', 'building'] as const) {
+    const radio = el.querySelector<HTMLInputElement>(`input[name="${f}${s}"][value="${e.house[f]}"]`)
+    if (radio) radio.checked = true
+  }
+  for (const f of ['heatingInCharges', 'exposed', 'solar'] as const) {
+    const box = find<HTMLInputElement>(`${f}${s}`)
+    if (box) box.checked = e.house[f]
+  }
+}
+
+function readEntry(s: Side) {
+  const input = $<HTMLTextAreaElement>(`listing${s}`).value.trim()
+  if (!input) {
+    state.entries[s].message = 'Βάλε πρώτα τον σύνδεσμο ή το κείμενο της αγγελίας.'
+    return renderEntry(s)
+  }
+  const { found, url } = readListing(input)
+  const e = newEntry()
   Object.assign(e.house, found)
   e.found = FIELDS.filter((f) => found[f] !== undefined)
   e.url = url
-  if (place) e.name = place
-  openSheet(e, e.found.length ? '' : url
-    ? 'Αυτό το σάιτ δεν αφήνει να διαβαστεί η αγγελία από τον σύνδεσμο. Συμπλήρωσε τα στοιχεία, ή κλείσε εδώ και επικόλλησε το κείμενό της.'
-    : 'Δεν βρήκα στοιχεία σε αυτό το κείμενο. Συμπλήρωσέ τα εσύ.')
+  e.open = true
+  if (!e.found.length) {
+    e.message = url
+      ? 'Αυτό το σάιτ δεν αφήνει να διαβαστεί η αγγελία από τον σύνδεσμο. Συμπλήρωσε τα στοιχεία ή επικόλλησε το κείμενό της.'
+      : 'Δεν βρήκα στοιχεία σε αυτό το κείμενο. Συμπλήρωσέ τα εσύ.'
+  }
+  state.entries[s] = e
+  renderEntry(s)
+  render()
 }
+
+/* ---------- αποτέλεσμα ---------- */
+
+const perMonth = (r: Estimate) => `${Math.round(r.low / 12)}–${euro(r.high / 12)}`
+let shareText = ''
+
+function render() {
+  save()
+  for (const s of sides()) {
+    const h = state.entries[s].house
+    const active = state.tab === s
+    $(`tab${s}`).setAttribute('aria-pressed', String(active))
+    $(`tab${s}`).classList.toggle('active', active)
+    $(`entry${s}`).classList.toggle('active', active)
+    $(`sign${s}`).innerHTML = `Σπίτι ${LETTER[s]}${h.rent ? `<small>${euro(h.rent)}${h.area ? `, ${h.area} τ.μ.` : ''}</small>` : ''}`
+  }
+
+  // Όσα δεν έχουν συμπληρωθεί δεν μπαίνουν στη σύγκριση. Φτάνει και ένα.
+  const shown = sides().filter((s) => isComplete(state.entries[s].house))
+  $('result').hidden = !state.done || !shown.length
+  if (!state.done || !shown.length) return
+
+  const house = (s: Side) => state.entries[s].house
+  const costs = new Map<Side, YearlyCost>(shown.map((s) => [s, yearlyCost(house(s), state.region)]))
+  const cost = (s: Side) => costs.get(s)!
+  const r = rank(shown.map((s) => ({ name: LETTER[s], cost: cost(s) })))
+  const winner = r.winner === null ? null : shown[r.winner]
+  const missing = r.missingCharges === null ? null : shown[r.missingCharges]
+
+  $('verdict').innerHTML = `${escapeHtml(r.title[0])}<em>${escapeHtml(r.title[1])}</em>${escapeHtml(r.title[2])}`
+  $('detail').textContent = r.detail
+  const fill = $('fill-charges')
+  fill.hidden = missing === null
+  if (missing !== null) {
+    fill.textContent = `Βάλε τα κοινόχρηστα του ${LETTER[missing]}`
+    fill.dataset.side = String(missing)
+  }
+
+  $('result').style.setProperty('--n', String(shown.length))
+  $('result').classList.toggle('duo', shown.length === 2)
+  $('night').innerHTML = shown.map((s) => `<img src="${picture(s, winner === s ? 'lit' : 'dark')}" alt="" width="780" height="960">`).join('')
+  $('totals').innerHTML = shown.map((s) => `<div class="${winner === s ? 'win' : ''}"><span>Σπίτι ${LETTER[s]}</span><b>${euro(cost(s).total.mid / 12)}</b><span>${
+    cost(s).charges === null ? '+ κοινόχρηστα' : 'τον μήνα'}</span></div>`).join('')
+
+  // Οι μπάρες έχουν όλες την ίδια κλίμακα, άρα το μήκος δείχνει πραγματικά ευρώ.
+  const longest = Math.max(...shown.map((s) => cost(s).rent))
+  const row = (label: string, amount: (s: Side) => number | null, text: (s: Side) => string) =>
+    `<li><h3>${label}</h3>${shown.map((s) => {
+      const n = amount(s)
+      return `<div class="half" data-tone="${s % 3}"><span>${text(s)}</span><i class="${n === null ? 'unknown' : ''}" style="width:${n === null ? 12 : Math.min(100, (n / longest) * 100).toFixed(1)}%"></i></div>`
+    }).join('')}</li>`
+  $('rows').innerHTML =
+    row('Ενοίκιο', (s) => cost(s).rent, (s) => euro(cost(s).rent / 12)) +
+    row('Κοινόχρηστα', (s) => cost(s).charges, (s) => { const c = cost(s).charges; return c === null ? 'άγνωστα' : euro(c / 12) }) +
+    row('Θέρμανση', (s) => cost(s).heating.mid, (s) => (house(s).heatingInCharges ? 'στα κοινόχρηστα' : perMonth(cost(s).heating))) +
+    row('Ζεστό νερό', (s) => cost(s).hotWater.mid, (s) => perMonth(cost(s).hotWater))
+
+  $('questions').innerHTML = shown.map((s) => `<section data-tone="${s % 3}"><h3>Σπίτι ${LETTER[s]}</h3><ul>${
+    questions(house(s)).map((q) => `<li>${q}</li>`).join('')}</ul></section>`).join('')
+
+  shareText = `${r.title.join('')}. ${r.detail} ${shown.map((s) =>
+    `Σπίτι ${LETTER[s]}: ${euro(cost(s).total.mid / 12)}/μήνα${cost(s).charges === null ? ' χωρίς τα κοινόχρηστα' : ''}`).join(', ')} (εκτίμηση με θέρμανση και ζεστό νερό).`
+}
+
+/** Πάει στο πρώτο σπίτι που έχει ανοίξει και του λείπει κάτι. Αλλιώς δείχνει το αποτέλεσμα. */
+function next(first: Side) {
+  const lacks = (s: Side) => (['rent', 'area'] as const).find((f) => !state.entries[s].house[f])
+  const order = [first, ...sides().filter((s) => s !== first)]
+  const target = order.find((s) => state.entries[s].open && lacks(s)) ?? (sides().every((s) => untouched(state.entries[s])) ? first : undefined)
+  if (target !== undefined) {
+    const e = state.entries[target]
+    const missing = e.open ? lacks(target) : undefined
+    show(target)
+    if (missing && !find(`${missing}${target}`)) { e.editing = true; renderEntry(target) }
+    const input = $(missing ? `${missing}${target}` : `listing${target}`)
+    input.setAttribute('aria-invalid', 'true')
+    return input.focus()
+  }
+  state.done = true
+  render()
+  $('result').scrollIntoView({ block: 'start', behavior: motion() })
+  $('result').focus({ preventScroll: true })
+}
+
+function show(s: Side) {
+  state.tab = s
+  renderEntry(s)
+  render()
+  $(`tab${s}`).scrollIntoView({ block: 'nearest', inline: 'center' })
+}
+const motion = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 
 /* ---------- συμβάντα ---------- */
 
-const listing = $<HTMLTextAreaElement>('listing')
-$<HTMLFormElement>('add').addEventListener('submit', (ev) => {
-  ev.preventDefault()
-  const value = listing.value.trim()
-  listing.value = ''
-  if (value) addFrom(value)
-  else openSheet(blank())
+document.addEventListener('input', (ev) => {
+  const el = ev.target as HTMLInputElement
+  if (el.id === 'region') { state.region = el.value as Region; return render() }
+  const f = el.dataset.field as Field | undefined
+  if (!f) return
+  const e = state.entries[Number(el.dataset.side) as Side]
+  el.removeAttribute('aria-invalid')
+  switch (f) {
+    case 'rent': case 'area': case 'charges':
+      e.typed[f] = el.value
+      e.house[f] = parseNumber(el.value)
+      break
+    case 'heating': e.house.heating = el.value as Heating; break
+    case 'building': e.house.building = el.value as Building; break
+    default: e.house[f] = el.checked
+  }
+  render()
 })
-listing.addEventListener('paste', () => setTimeout(() => $<HTMLFormElement>('add').requestSubmit()))
-listing.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter') { ev.preventDefault(); $<HTMLFormElement>('add').requestSubmit() }
+
+document.addEventListener('paste', (ev) => {
+  const el = ev.target as HTMLElement
+  if (el.id?.startsWith('listing')) setTimeout(() => readEntry(Number(el.dataset.side) as Side))
 })
 
 document.addEventListener('click', (ev) => {
   const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-action]')
-  switch (b?.dataset.action) {
-    case 'manual': return openSheet(blank())
-    case 'close': return dialog.close()
-    case 'show-all':
-      $('fields').querySelectorAll('[hidden]').forEach((el) => el.removeAttribute('hidden'))
-      return $('fields').querySelector('.found')?.remove()
-    case 'edit': {
-      const e = state.entries.find((x) => x.id === Number(b.dataset.id))
-      if (!e) return
-      openSheet(structuredClone(e))
-      if (b.id === 'fill') $('charges').focus()
-      return
+  if (!b) return
+  const s = Number(b.dataset.side) as Side
+  const e = state.entries[s]
+  switch (b.dataset.action) {
+    case 'tab': return show(s)
+    case 'read': return readEntry(s)
+    case 'next': return next(s)
+    case 'forward': {
+      const lacking = (['rent', 'area'] as const).find((f) => !e.house[f])
+      if (lacking) return next(s)
+      show(state.entries.findIndex((x, i) => i > s && untouched(x)))
+      return $('houses').scrollIntoView({ block: 'start', behavior: motion() })
     }
-    case 'delete':
-      state.entries = state.entries.filter((e) => e.id !== draft?.id)
-      if (!state.entries.length) state.nextId = 1
-      dialog.close()
-      return render()
+    case 'remove':
+      state.entries.splice(s, 1)
+      state.tab = Math.min(state.tab, state.entries.length - 1)
+      return build()
+    case 'manual': e.open = true; e.message = ''; renderEntry(s); render(); return $(`rent${s}`).focus()
+    case 'edit': e.editing = !e.editing; return renderEntry(s)
+    case 'reset': state.entries[s] = newEntry(); renderEntry(s); return render()
   }
 })
-dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close() })
 
+$('fill-charges').addEventListener('click', () => {
+  const s = Number($('fill-charges').dataset.side)
+  if (!find(`charges${s}`)) state.entries[s].editing = true
+  show(s)
+  $(`charges${s}`).scrollIntoView({ block: 'center', behavior: motion() })
+  $(`charges${s}`).focus({ preventScroll: true })
+})
+$('add').addEventListener('click', () => {
+  if (state.entries.length >= MAX) return
+  state.entries.push(newEntry())
+  build()
+  show(state.entries.length - 1)
+  $(`listing${state.entries.length - 1}`).focus()
+})
+$('compare').addEventListener('click', () => next(state.tab))
+$('restart').addEventListener('click', () => {
+  state = newState(state.region)
+  build()
+  scrollTo(0, 0)
+})
 $('copy').addEventListener('click', async () => {
   const b = $('copy')
   try { await navigator.clipboard.writeText(shareText); b.textContent = 'Αντιγράφηκε' } catch { b.textContent = 'Δεν επιτράπηκε' }
@@ -242,6 +367,5 @@ $('copy').addEventListener('click', async () => {
 const region = $<HTMLSelectElement>('region')
 region.innerHTML = Object.entries(REGION).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')
 region.value = state.region
-region.addEventListener('change', () => { state.region = region.value as Region; render() })
 $('as-of').textContent = PRICES_AS_OF
-render()
+build()

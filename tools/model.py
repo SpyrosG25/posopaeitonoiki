@@ -6,11 +6,12 @@ def mat(name,col,rough=.8,metal=0,emit=None,strength=0,trans=0):
     if emit:b.inputs['Emission Color'].default_value=(*emit,1);b.inputs['Emission Strength'].default_value=strength
     if trans:b.inputs['Transmission Weight'].default_value=trans
     return m
-def scene(variant,lit,out,w=760,h=1000,samples=96,seed=1):
+def scene(variant,mode,out,w=760,h=1000,samples=96,seed=1):
     bpy.ops.wm.read_factory_settings(use_empty=True);S=bpy.context.scene;R=random.Random(variant*7+3);L_=random.Random(variant*11+5)
+    lit=mode=='lit';day=mode=='day'
     M=dict(wall=mat('wall',(.80,.77,.72),.9),slab=mat('slab',(.88,.86,.82),.75),dark=mat('dark',(.10,.10,.10),.45,.6),
       glass=mat('glass',(.035,.045,.05),.06),frame=mat('frame',(.55,.52,.47),.5),shut=mat('shut',(.70,.66,.58),.8),
-      aw=mat('aw',[(.62,.23,.09),(.24,.30,.25),(.58,.50,.36)][variant%3],.95),lit1=mat('lit1',(.9,.6,.3),.6,0,(1,.36,.07),1.05),lit2=mat('lit2',(.9,.6,.3),.6,0,(1,.42,.11),.62),
+      aw=mat('aw',[(.030,.17,.105),(.035,.105,.40),(.60,.17,.05)][variant%3],.95),lit1=mat('lit1',(.9,.6,.3),.6,0,(1,.44,.12),2.6),lit2=mat('lit2',(.9,.6,.3),.6,0,(1,.50,.18),1.5),
       leaf=mat('leaf',(.07,.13,.05),.9),pot=mat('pot',(.42,.18,.09),.9),stone=mat('stone',(.46,.43,.39),.6))
     buf={}
     J=random.Random(5)
@@ -113,9 +114,9 @@ def scene(variant,lit,out,w=760,h=1000,samples=96,seed=1):
         if o.type=='MESH' and o.name in buf:
             bm=bmesh.new();bm.from_mesh(o.data);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(o.data);bm.free()
     bpy.ops.mesh.primitive_plane_add(size=400,location=(0,0,0));bpy.context.object.is_shadow_catcher=True
-    sun=bpy.data.lights.new('s','SUN');sun.energy=3.3;sun.angle=.03;sun.color=(1,.88,.72);so=bpy.data.objects.new('s',sun);S.collection.objects.link(so)
+    sun=bpy.data.lights.new('s','SUN');sun.energy=3.9 if day else .55;sun.angle=.03;sun.color=(1,.70,.46) if day else (.62,.55,1);so=bpy.data.objects.new('s',sun);S.collection.objects.link(so)
     so.rotation_euler=Vector((.60,.66,-.92)).to_track_quat('-Z','Y').to_euler()
-    wd=bpy.data.worlds.new('w');S.world=wd;wd.use_nodes=True;bg=next(n for n in wd.node_tree.nodes if n.type=='BACKGROUND');bg.inputs[0].default_value=(.72,.79,.92,1);bg.inputs[1].default_value=.62
+    wd=bpy.data.worlds.new('w');S.world=wd;wd.use_nodes=True;bg=next(n for n in wd.node_tree.nodes if n.type=='BACKGROUND');bg.inputs[0].default_value=(.95,.66,.66,1) if day else (.30,.20,.46,1);bg.inputs[1].default_value=.62 if day else .42
     cam=bpy.data.cameras.new('c');cam.type='ORTHO';co=bpy.data.objects.new('c',cam);S.collection.objects.link(co);S.camera=co
     d=Vector((-.40,.90,-.17)).normalized();tgt=Vector((W/2+1.3,3,12.4));co.location=tgt-d*80;co.rotation_euler=d.to_track_quat('-Z','Y').to_euler();cam.ortho_scale=33;cam.clip_end=300
     S.render.engine='CYCLES';S.cycles.samples=samples;S.cycles.use_denoising=True;S.cycles.max_bounces=6;S.render.film_transparent=True

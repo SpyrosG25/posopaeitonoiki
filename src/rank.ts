@@ -51,27 +51,30 @@ export function rank(list: readonly Candidate[]): Ranking {
     return {
       order, winner: null, missingCharges: best,
       title: limit < 5
-        ? [`${name}: συμφέρει μόνο με `, 'σχεδόν μηδενικά', ' κοινόχρηστα']
-        : [`${name}: συμφέρει με κοινόχρηστα κάτω από `, euro(limit), ''],
-      detail: `Δεν ξέρουμε πόσα είναι, γι’ αυτό δεν βγάζουμε φτηνότερο. Αν είναι περισσότερα, φτηνότερο βγαίνει: ${list[cheapestKnown].name}.`,
+        ? [`Το ${name} συμφέρει μόνο με `, 'σχεδόν μηδενικά', ' κοινόχρηστα']
+        : [`Το ${name} συμφέρει αν έχει κοινόχρηστα κάτω από `, euro(limit), ''],
+      detail: `Δεν ξέρουμε πόσα είναι, γι’ αυτό δεν βγάζουμε φτηνότερο. Αν είναι περισσότερα, φτηνότερο βγαίνει το ${list[cheapestKnown].name}.`,
     }
   }
 
   const note = list.every((_, i) => unknown(i)) ? ' Δεν ξέρουμε κοινόχρηστα για κανένα, οπότε τα θεωρήσαμε ίσα.' : ''
   const close = order.slice(1).filter((i) => !beats(best, i))
   if (close.length) {
-    const names = [best, ...close].map((i) => list[i].name)
+    const names = [best, ...close].map((i) => `το ${list[i].name}`)
     const joined = names.length > 3 ? `${names.length} σπίτια` : `${names.slice(0, -1).join(', ')} και ${names.at(-1)}`
-    return { order, winner: null, missingCharges: null, title: [`${joined}: βγαίνουν `, 'περίπου ίδια', ''], detail: SAME + note }
+    return { order, winner: null, missingCharges: null, title: [`${joined.replace(/^το/, 'Το')} βγαίνουν `, 'περίπου ίδια', ''], detail: SAME + note }
   }
 
   const gap = euro(cost(second).total.mid - cost(best).total.mid)
-  const atLeast = unknown(second) && !unknown(best) ? 'Τουλάχιστον ' : ''
+  const atLeast = unknown(second) && !unknown(best) ? 'τουλάχιστον ' : ''
   const lowestRent = Math.min(...list.map((c) => c.cost.rent))
   return {
     order, winner: best, missingCharges: null,
-    title: [`${list[best].name}: `, month(best), tail(best)],
-    detail: `${atLeast}${gap} τον χρόνο λιγότερα από το αμέσως επόμενο (${list[second].name})${
-      cost(best).rent > lowestRent ? ', παρότι δεν έχει το μικρότερο ενοίκιο' : ''}.${note}`,
+    title: [`Το ${list[best].name} βγαίνει ${atLeast}`, gap, ' φτηνότερο τον χρόνο'],
+    detail: [
+      list.length > 2 ? `Σε σχέση με το αμέσως επόμενο, το ${list[second].name}.` : '',
+      cost(best).rent > lowestRent ? 'Παρότι δεν έχει το μικρότερο ενοίκιο.' : '',
+      note.trim(),
+    ].filter(Boolean).join(' '),
   }
 }
