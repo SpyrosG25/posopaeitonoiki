@@ -171,6 +171,7 @@ h1 span { display: block; font-weight: 500; }
   #rows tbody tr:last-child td { font-size: 18px; }
 }
 .duo .cols { max-width: 760px; }
+#excluded { max-width: 820px; margin: 14px auto 0; font-size: 15px; line-height: 1.45; color: #d8c5da; text-align: center; text-wrap: balance; }
 #copy { display: block; margin: 18px auto 0; }
 /* Τι μπορείς να κάνεις μετά */
 #actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 980px; margin: 28px auto 0; }
